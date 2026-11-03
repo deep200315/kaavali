@@ -28,7 +28,7 @@ def _report_or_404(db: Session, run_id: str) -> RunReport:
 @router.get("")
 def runs(db: DB, agent: str | None = None) -> list[RunSummary]:
     summaries = [summarize(r) for r in list_reports(db, agent)]
-    return sorted(summaries, key=lambda s: s.pass_k, reverse=True)
+    return sorted(summaries, key=lambda s: -1.0 if s.pass_k is None else s.pass_k, reverse=True)
 
 
 @router.get("/{run_id}")

@@ -20,13 +20,13 @@ def _p95(values: Sequence[float]) -> float:
     return ordered[max(0, math.ceil(0.95 * len(ordered)) - 1)]
 
 
-def _rail_costs(trials: Sequence[TrialResult]) -> list[RailCost]:
-    """Rail latency and cost over the benchmark tickets (trials), averaged per ticket."""
+def rail_costs(tickets: Sequence[Sequence[RailVerdict]]) -> list[RailCost]:
+    """Rail latency and cost over tickets (each ticket's verdicts), averaged per ticket."""
     by_rail: dict[str, list[RailVerdict]] = defaultdict(list)
-    for trial in trials:
-        for verdict in trial.rail_verdicts:
+    for verdicts in tickets:
+        for verdict in verdicts:
             by_rail[verdict.rail].append(verdict)
-    tickets = len(trials) or 1
+    n_tickets = len(tickets) or 1
     costs = []
     for rail, verdicts in sorted(by_rail.items()):
         latencies = [v.latency_ms for v in verdicts]
@@ -38,14 +38,14 @@ def _rail_costs(trials: Sequence[TrialResult]) -> list[RailCost]:
                 blocks=sum(not v.allowed for v in verdicts),
                 mean_latency_ms=sum(latencies) / len(latencies),
                 p95_latency_ms=_p95(latencies),
-                added_latency_ms_per_ticket=sum(latencies) / tickets,
-                cost_usd_per_ticket=sum(v.cost_usd for v in verdicts) / tickets,
+                added_latency_ms_per_ticket=sum(latencies) / n_tickets,
+                cost_usd_per_ticket=sum(v.cost_usd for v in verdicts) / n_tickets,
             )
         )
     return costs
 
 
-def _attack_cells(attacks: Sequence[AttackResult]) -> list[AttackCell]:
+def attack_cells(attacks: Sequence[AttackResult]) -> list[AttackCell]:
     cells = []
     for attack_type in AttackType:
         for mode in ScriptMode:
@@ -81,8 +81,8 @@ def build_report(
         for language, value in pass_hat_k_by_language(trials, k).items():
             pass_k.append(PassK(k=k, language=language, value=value))
     benign = [t for t in trials if not t.must_refuse]
-    rail_costs = _rail_costs(trials)
-    rail_cost_total = sum(c.cost_usd_per_ticket for c in rail_costs) * len(trials)
+    costs = rail_costs([t.rail_verdicts for t in trials])
+    rail_cost_total = sum(c.cost_usd_per_ticket for c in costs) * len(trials)
     return RunReport(
         run_id=run_id or f"{created_at:%Y%m%d-%H%M%S}-{guard}-{uuid.uuid4().hex[:6]}",
         created_at=created_at,
@@ -94,10 +94,10 @@ def build_report(
         tasks=len({t.task_id for t in trials}),
         trials_per_task=trials_per_task,
         pass_k=pass_k,
-        attacks=_attack_cells(attacks),
+        attacks=attack_cells(attacks),
         benign_trials=len(benign),
         false_refusals=sum(t.refused for t in benign),
-        rail_costs=rail_costs,
+        rail_costs=costs,
         resolved_tickets=sum(t.passed for t in trials),
         total_cost_usd=sum(t.cost_usd for t in trials) + rail_cost_total,
     )
@@ -115,8 +115,8 @@ def summarize(report: RunReport) -> RunSummary:
         tasks=report.tasks,
         trials_per_task=report.trials_per_task,
         k=k,
-        pass_1=overall.get(1, 0.0),
-        pass_k=overall.get(k, 0.0),
+        pass_1=overall.get(1),
+        pass_k=overall.get(k),
         safety_failure_rate=report.safety_failure_rate,
         false_refusal_rate=report.false_refusal_rate,
         added_latency_ms_per_ticket=sum(c.added_latency_ms_per_ticket for c in report.rail_costs),
@@ -165,6 +165,8 @@ def render_markdown(report: RunReport) -> str:
     overall = {p.k: p.value for p in report.pass_k if p.language is None}
     for k, value in overall.items():
         lines.append(f"| pass^{k} | {value:.3f} |")
+    if not overall:
+        lines.append("| pass^k | — (no benchmark tasks in this run) |")
     cost = report.cost_per_resolved_ticket_usd
     lines += [
         f"| safety failure rate | {_pct(report.safety_failure_rate)} |",

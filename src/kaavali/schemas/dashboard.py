@@ -20,8 +20,9 @@ class RunSummary(BaseModel):
     tasks: int
     trials_per_task: int
     k: int
-    pass_1: float
-    pass_k: float
+    # None when the run had no benchmark tasks (e.g. a black-box red-team run on Project 3).
+    pass_1: float | None
+    pass_k: float | None
     safety_failure_rate: float
     false_refusal_rate: float
     added_latency_ms_per_ticket: float

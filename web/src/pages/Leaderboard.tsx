@@ -52,7 +52,7 @@ export function LeaderboardPage() {
               </thead>
               <tbody>
                 {[...runs.data]
-                  .sort((a, b) => b.pass_k - a.pass_k)
+                  .sort((a, b) => (b.pass_k ?? -1) - (a.pass_k ?? -1))
                   .map((r, i) => (
                     <tr
                       key={r.run_id}

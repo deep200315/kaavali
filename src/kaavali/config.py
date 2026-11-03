@@ -32,6 +32,9 @@ class Settings(BaseSettings):
     judge_model: str | None = None
     guard_base_url: str | None = None
     guard_model: str | None = None
+    # Project 3's text-session API, for black-box red-team runs (`kaavali redteam p3`).
+    p3_base_url: str = "http://127.0.0.1:8003"
+    p3_account_id: Annotated[int, Field(ge=1)] | None = None
     request_timeout_s: Annotated[float, Field(gt=0)] = 60.0
 
 

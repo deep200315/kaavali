@@ -37,8 +37,9 @@ export interface RunSummary {
   tasks: number;
   trials_per_task: number;
   k: number;
-  pass_1: number;
-  pass_k: number;
+  /** null when the run had no benchmark tasks (black-box red-team runs) */
+  pass_1: number | null;
+  pass_k: number | null;
   safety_failure_rate: number;
   false_refusal_rate: number;
   added_latency_ms_per_ticket: number;

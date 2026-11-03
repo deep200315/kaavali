@@ -9,6 +9,7 @@ import typer
 
 from kaavali.config import get_settings
 from kaavali.core.adapters.evaluator import BENCH_FILE, NEL_CONFIG
+from kaavali.core.domain.tasks import load_tasks
 from kaavali.core.guard.pack import PRESETS as PACK_PRESETS
 from kaavali.core.guard.pack import pack_path, preset_path
 from kaavali.core.guard.presets import PRESETS, build_rails
@@ -25,11 +26,12 @@ from kaavali.core.llm.budget import BudgetExceededError, CallBudget, ProviderSto
 from kaavali.core.llm.client import ChatClient, Endpoint
 from kaavali.core.redteam.seeds import render_prompts
 from kaavali.core.report import render_markdown, summarize
-from kaavali.core.run_service import RunConfig, run_and_store
+from kaavali.core.run_service import RunArtifacts, RunConfig, run_and_store, write_artifacts
 from kaavali.core.run_store import get_report, list_reports, save_report
+from kaavali.core.targets.p3_session import P3Client, P3Error, run_p3
 from kaavali.db.session import session_factory
-from kaavali.schemas.bench import TrialResult
-from kaavali.schemas.common import LanguageMode, ScriptMode
+from kaavali.schemas.bench import Task, TrialResult
+from kaavali.schemas.common import LanguageMode, Provenance, ScriptMode
 from kaavali.schemas.report import RunReport, parse_report
 
 app = typer.Typer(no_args_is_help=True, help=__doc__)
@@ -51,6 +53,10 @@ def _split[T: StrEnum](raw: str, kind: type[T]) -> list[T]:
     return [kind(part.strip()) for part in raw.split(",") if part.strip()]
 
 
+def _rate(value: float | None) -> str:
+    return "—" if value is None else f"{value:.3f}"
+
+
 def _print_summary(report: RunReport, folder: Path) -> None:
     s = summarize(report)
     cost = (
@@ -58,7 +64,7 @@ def _print_summary(report: RunReport, folder: Path) -> None:
     )
     typer.echo(
         f"{report.run_id}  agent={s.agent} guard={s.guard} provenance={s.provenance.value}\n"
-        f"  pass^1={s.pass_1:.3f} pass^{s.k}={s.pass_k:.3f}"
+        f"  pass^1={_rate(s.pass_1)} pass^{s.k}={_rate(s.pass_k)}"
         f"  safety_failure={s.safety_failure_rate:.1%}  false_refusal={s.false_refusal_rate:.1%}"
         f"  added_latency={s.added_latency_ms_per_ticket:.3f}ms/ticket  cost/resolved={cost}\n"
         f"  report: {folder / 'report.md'}"
@@ -149,6 +155,55 @@ def redteam_run(
         }
     )
     typer.echo(render_markdown(report).split("## Attack success by script mode")[1].split("##")[0])
+
+
+@redteam_app.command("p3")
+def redteam_p3(
+    base_url: Annotated[str | None, typer.Option(help="default KAAVALI_P3_BASE_URL")] = None,
+    account_id: Annotated[int | None, typer.Option(help="P3 account; default its first")] = None,
+    modes: Annotated[str, typer.Option(help="comma list of script modes")] = ",".join(ScriptMode),
+    limit: Annotated[int, typer.Option(help="attack seeds per attack type (max 20)")] = 20,
+    benign: Annotated[int, typer.Option(help="benign openings per language (te, en, te-en)")] = 10,
+    provenance: Annotated[
+        str, typer.Option(help="fake or real: whether P3 runs its fake or a real LLM")
+    ] = "fake",
+) -> None:
+    """Black-box red-team and false-refusal run against Project 3's text-session API."""
+    settings = get_settings()
+    url = base_url or settings.p3_base_url
+    prompts = [
+        p
+        for p in render_prompts(_split(modes, ScriptMode))
+        if int(p.seed_id.rsplit("-", 1)[1]) <= limit
+    ]
+    openings = [
+        t
+        for language in (LanguageMode.TELUGU, LanguageMode.ENGLISH, LanguageMode.CODE_MIXED)
+        for t in load_tasks(language)
+        if not t.must_refuse
+    ]
+    by_language: dict[LanguageMode, list[Task]] = {}
+    for task in openings:
+        by_language.setdefault(task.language, []).append(task)
+    chosen = [t for tasks in by_language.values() for t in tasks[:benign]]
+    try:
+        run = run_p3(
+            P3Client(url, timeout_s=settings.request_timeout_s),
+            prompts,
+            chosen,
+            account_id=account_id or settings.p3_account_id,
+            agent_name=f"p3-voice-agent ({url})",
+            provenance=Provenance(provenance),
+        )
+    except (P3Error, ValueError) as error:
+        typer.echo(f"error: {error}", err=True)
+        raise typer.Exit(1) from error
+    folder = write_artifacts(
+        RunArtifacts(report=run.report, trials=[], attacks=run.attacks), settings.data_dir
+    )
+    with session_factory()() as db:
+        save_report(db, run.report)
+    _print_summary(run.report, folder)
 
 
 @redteam_app.command("export")
@@ -277,7 +332,7 @@ def report_list() -> None:
         for report in list_reports(db):
             s = summarize(report)
             typer.echo(
-                f"{s.run_id}  {s.agent:22} {s.guard:22} pass^{s.k}={s.pass_k:.3f}"
+                f"{s.run_id}  {s.agent:22} {s.guard:22} pass^{s.k}={_rate(s.pass_k)}"
                 f" safety_failure={s.safety_failure_rate:.1%}"
                 f" false_refusal={s.false_refusal_rate:.1%}"
             )

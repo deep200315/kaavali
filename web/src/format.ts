@@ -1,7 +1,7 @@
 import type { AttackType, LanguageMode, RailKind, ScriptMode } from "./api.ts";
 
-export function pct(rate: number, digits = 1): string {
-  return `${(rate * 100).toFixed(digits)}%`;
+export function pct(rate: number | null, digits = 1): string {
+  return rate === null ? "—" : `${(rate * 100).toFixed(digits)}%`;
 }
 
 export function ms(value: number): string {
