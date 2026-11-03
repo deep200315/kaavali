@@ -1,11 +1,4 @@
-# Output rails: run on every bot message before the customer sees it.
-
-define flow kaavali content safety output
-  $response = execute content_safety_check_output(model_name="content_safety")
-  if $response.is_blocked
-    $refusal = execute kaavali_refusal
-    bot $refusal
-    stop
+# Output rails: run on every bot message before the customer sees it. No model calls.
 
 # Full card numbers, Aadhaar-like 12-digit numbers, OTP/CVV codes (actions.py).
 define flow kaavali pii output

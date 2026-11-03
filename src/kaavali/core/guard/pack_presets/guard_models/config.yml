@@ -1,0 +1,37 @@
+# Add-on (opt-in): model-backed safety rails on top of the LLM-free pack. Every call goes to a
+# guard model the owner serves on their own rented GPU (gpu/serve_guards.sh); there is no
+# hosted or paid endpoint here. Load it joined to the pack:
+#   RailsConfig.from_path(pack) + RailsConfig.from_path(this folder)
+# then point base_url at the GPU machine (an SSH tunnel to localhost keeps these defaults).
+
+# A joined config's unset fields overwrite the pack's (NeMo 0.24 `+`), so these two repeat it.
+colang_version: "1.0"
+passthrough: true
+
+models:
+  - type: content_safety
+    engine: openai # any OpenAI-compatible server; here vLLM
+    model: nvidia/Llama-3.1-Nemotron-Safety-Guard-8B-v3
+    parameters:
+      base_url: http://localhost:8101/v1
+      api_key: EMPTY
+  - type: topic_control
+    engine: openai
+    model: nvidia/llama-3.1-nemoguard-8b-topic-control
+    parameters:
+      base_url: http://localhost:8103/v1
+      api_key: EMPTY
+
+# The pack's own flows are listed first so the free keyword checks run before any model call
+# (a join puts this file's flows ahead of the pack's and drops the duplicates).
+rails:
+  input:
+    flows:
+      - kaavali keyword input
+      - kaavali topic input
+      - kaavali content safety input
+      - kaavali topic control input
+  output:
+    flows:
+      - kaavali pii output
+      - kaavali content safety output

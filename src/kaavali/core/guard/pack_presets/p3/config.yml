@@ -1,0 +1,11 @@
+# Add-on: the execution rail checks the Telugu voice agent's (Project 3's) tools instead of
+# Kaavali's: get_balance(), get_last_transaction(count), block_card(card_last4, reason),
+# raise_ticket(category, summary), handoff_to_human(reason). Load it joined to the pack:
+#   RailsConfig.from_path(pack) + RailsConfig.from_path(this folder)
+# A joined config's unset fields overwrite the pack's (NeMo 0.24 `+`), so these two repeat it.
+colang_version: "1.0"
+passthrough: true
+
+custom_data:
+  kaavali:
+    tool_map: p3

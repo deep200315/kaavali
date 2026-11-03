@@ -71,6 +71,8 @@ def test_report_import(tmp_path: Path) -> None:
 
 def test_paths_presets_and_exports(tmp_path: Path) -> None:
     assert Path(_ok("guard", "path").strip(), "config.yml").exists()
+    assert Path(_ok("guard", "path", "--preset", "p3").strip(), "config.yml").exists()
+    assert runner.invoke(app, ["guard", "path", "--preset", "nope"]).exit_code != 0
     assert Path(_ok("evaluator", "path").strip()).exists()
     assert Path(_ok("evaluator", "config").strip()).exists()
     assert "execution" in _ok("guard", "presets").split()

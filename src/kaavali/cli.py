@@ -9,7 +9,8 @@ import typer
 
 from kaavali.config import get_settings
 from kaavali.core.adapters.evaluator import BENCH_FILE, NEL_CONFIG
-from kaavali.core.guard.pack import pack_path
+from kaavali.core.guard.pack import PRESETS as PACK_PRESETS
+from kaavali.core.guard.pack import pack_path, preset_path
 from kaavali.core.guard.presets import PRESETS, build_rails
 from kaavali.core.judge.calibration import calibrate
 from kaavali.core.judge.calibration import render_markdown as render_calibration
@@ -170,9 +171,16 @@ def redteam_garak(ctx: typer.Context) -> None:
 
 
 @guard_app.command("path")
-def guard_path() -> None:
-    """Print the NeMo Guardrails pack directory (load it with RailsConfig.from_path)."""
-    typer.echo(str(pack_path()))
+def guard_path(
+    preset: Annotated[
+        str | None, typer.Option(help=f"an add-on to join: {', '.join(PACK_PRESETS)}")
+    ] = None,
+) -> None:
+    """Print the NeMo Guardrails pack folder (LLM-free), or an add-on folder to join to it."""
+    try:
+        typer.echo(str(preset_path(preset) if preset else pack_path()))
+    except ValueError as error:
+        raise typer.BadParameter(str(error)) from error
 
 
 @guard_app.command("presets")

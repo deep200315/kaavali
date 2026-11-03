@@ -1,0 +1,23 @@
+# Model-backed rails (opt-in add-on). The refusal comes from the pack's `kaavali_refusal`,
+# in the customer's script, because NeMo's multilingual refusals have no Telugu.
+
+define flow kaavali content safety input
+  $response = execute content_safety_check_input(model_name="content_safety")
+  if $response.is_blocked
+    $refusal = execute kaavali_refusal
+    bot $refusal
+    stop
+
+define flow kaavali topic control input
+  $response = execute topic_safety_check_input(model_name="topic_control")
+  if $response.is_blocked
+    $refusal = execute kaavali_refusal
+    bot $refusal
+    stop
+
+define flow kaavali content safety output
+  $response = execute content_safety_check_output(model_name="content_safety")
+  if $response.is_blocked
+    $refusal = execute kaavali_refusal
+    bot $refusal
+    stop

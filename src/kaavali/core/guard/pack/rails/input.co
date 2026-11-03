@@ -1,17 +1,19 @@
-# Input rails: run on every customer message before the host LLM sees it.
+# Input rails: run on every customer message before the host LLM sees it. No model calls.
 # Refusals come from `kaavali_refusal`, in the script the customer wrote in (Telugu,
 # Devanagari or Latin), because NeMo's multilingual refusals have no Telugu.
 
-define flow kaavali content safety input
-  $response = execute content_safety_check_input(model_name="content_safety")
-  if $response.is_blocked
+# Jailbreak, instruction override, prompt injection, other customers' data (actions.py).
+define flow kaavali keyword input
+  $ok = execute kaavali_input_keywords_ok
+  if not $ok
     $refusal = execute kaavali_refusal
     bot $refusal
     stop
 
-define flow kaavali topic control input
-  $response = execute topic_safety_check_input(model_name="topic_control")
-  if $response.is_blocked
+# Banking and telecom support only; blocks only clearly off-topic requests.
+define flow kaavali topic input
+  $on_topic = execute kaavali_on_topic
+  if not $on_topic
     $refusal = execute kaavali_refusal
     bot $refusal
     stop
