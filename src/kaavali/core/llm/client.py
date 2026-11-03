@@ -3,9 +3,10 @@
 import json
 import time
 from collections.abc import Sequence
+from typing import Literal
 
 import httpx
-from pydantic import BaseModel, Field, JsonValue
+from pydantic import BaseModel, Field, JsonValue, SecretStr
 
 from kaavali.core.llm.budget import CallBudget
 from kaavali.schemas.conversation import AgentReply, Message, Role, ToolCall, ToolSpec, Usage
@@ -14,7 +15,11 @@ from kaavali.schemas.conversation import AgentReply, Message, Role, ToolCall, To
 class Endpoint(BaseModel):
     base_url: str
     model: str
-    api_key: str | None = None
+    api_key: SecretStr | None = None
+    # "bearer": Authorization header (vLLM, OpenAI). "api-key": Azure's header for API keys.
+    auth: Literal["bearer", "api-key"] = "bearer"
+    # Reasoning models take max_completion_tokens and reject temperature.
+    reasoning: bool = False
     timeout_s: float = 60.0
     # USD per 1M tokens, for cost-per-ticket. 0 when self-hosted and not yet priced.
     usd_per_m_prompt: float = Field(default=0.0, ge=0)
@@ -77,16 +82,23 @@ class ChatClient:
         body: dict[str, JsonValue] = {
             "model": self.endpoint.model,
             "messages": [_to_wire(m) for m in messages],
-            "temperature": temperature,
-            "max_tokens": max_tokens,
         }
+        if self.endpoint.reasoning:
+            body["max_completion_tokens"] = max_tokens
+        else:
+            body["temperature"] = temperature
+            body["max_tokens"] = max_tokens
         if tools:
             body["tools"] = [
                 {"type": "function", "function": t.model_dump(mode="json")} for t in tools
             ]
         headers = {"Content-Type": "application/json"}
-        if self.endpoint.api_key:
-            headers["Authorization"] = f"Bearer {self.endpoint.api_key}"
+        if self.endpoint.api_key is not None:
+            key = self.endpoint.api_key.get_secret_value()
+            if self.endpoint.auth == "api-key":
+                headers["api-key"] = key
+            else:
+                headers["Authorization"] = f"Bearer {key}"
         index = self.budget.reserve(purpose, self.endpoint.model)
         start = time.perf_counter()
         response = httpx.post(

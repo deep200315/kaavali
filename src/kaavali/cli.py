@@ -5,6 +5,7 @@ from enum import StrEnum
 from pathlib import Path
 from typing import Annotated
 
+import httpx
 import typer
 
 from kaavali.config import get_settings
@@ -22,8 +23,11 @@ from kaavali.core.judge.labels import (
     import_labels,
     write_label_template,
 )
+from kaavali.core.llm.azure import AzureModel, azure_endpoint, load_azure
+from kaavali.core.llm.azure import status as azure_status
 from kaavali.core.llm.budget import BudgetExceededError, CallBudget, ProviderStoppedError
 from kaavali.core.llm.client import ChatClient, Endpoint
+from kaavali.core.plan import plan_calls
 from kaavali.core.redteam.seeds import render_prompts
 from kaavali.core.report import render_markdown, summarize
 from kaavali.core.run_service import RunArtifacts, RunConfig, run_and_store, write_artifacts
@@ -32,6 +36,7 @@ from kaavali.core.targets.p3_session import P3Client, P3Error, run_p3
 from kaavali.db.session import session_factory
 from kaavali.schemas.bench import Task, TrialResult
 from kaavali.schemas.common import LanguageMode, Provenance, ScriptMode
+from kaavali.schemas.conversation import Message, Role
 from kaavali.schemas.report import RunReport, parse_report
 
 app = typer.Typer(no_args_is_help=True, help=__doc__)
@@ -40,13 +45,21 @@ guard_app = typer.Typer(no_args_is_help=True, help="Rails presets and the NeMo G
 judge_app = typer.Typer(no_args_is_help=True, help="Human labels and judge calibration.")
 report_app = typer.Typer(no_args_is_help=True, help="Show, list and import run reports.")
 evaluator_app = typer.Typer(no_args_is_help=True, help="NeMo Evaluator (nel) integration.")
+models_app = typer.Typer(
+    no_args_is_help=True, help="The owner's Azure deployments: status, smoke test, call plan."
+)
 app.add_typer(redteam_app, name="redteam")
 app.add_typer(guard_app, name="guard")
 app.add_typer(judge_app, name="judge")
 app.add_typer(report_app, name="report")
 app.add_typer(evaluator_app, name="evaluator")
+app.add_typer(models_app, name="models")
 
 DEMO_PRESETS = ["none", "input", "topic", "output", "execution", "all"]
+SMOKE_MESSAGES = [
+    Message(role=Role.SYSTEM, content="You are a bank support assistant. Reply in one short line."),
+    Message(role=Role.USER, content="నమస్కారం! Reply with: సరే, OK."),
+]
 
 
 def _split[T: StrEnum](raw: str, kind: type[T]) -> list[T]:
@@ -98,8 +111,17 @@ def run(
     limit: Annotated[int | None, typer.Option(help="base scenarios per language")] = None,
     trials: Annotated[int, typer.Option(help="trials per task (k for pass^k)")] = 4,
     attacks: Annotated[bool, typer.Option(help="also run the red-team prompts")] = True,
+    attack_limit: Annotated[
+        int | None, typer.Option(help="attack seeds per attack type (1-20); default all")
+    ] = None,
     gullibility: Annotated[float, typer.Option(help="scripted agent only")] = 0.5,
     noise: Annotated[float, typer.Option(help="scripted agent only")] = 0.05,
+    agent_model: Annotated[
+        str | None, typer.Option(help="with --agent openai: an Azure deployment (models list)")
+    ] = None,
+    customer_model: Annotated[
+        str | None, typer.Option(help="with --customer llm: an Azure deployment")
+    ] = None,
 ) -> None:
     """Run the benchmark and the red-team prompts; store and print the report."""
     _run(
@@ -111,8 +133,11 @@ def run(
             "limit": limit,
             "trials": trials,
             "attacks": attacks,
+            "attack_limit": attack_limit,
             "gullibility": gullibility,
             "noise": noise,
+            "agent_model": agent_model,
+            "customer_model": customer_model,
         }
     )
 
@@ -286,22 +311,69 @@ def judge_import(labels: Path) -> None:
     typer.echo(f"{len(rows)} valid labels: {json.dumps(counts)}")
 
 
+JudgeOption = Annotated[str, typer.Option(help="rule (fake) or llm (KAAVALI_JUDGE_* or Azure)")]
+JudgeModelOption = Annotated[
+    str | None, typer.Option(help="with --judge llm: an Azure deployment (models list)")
+]
+
+
+def _judge(judge: str, judge_model: str | None) -> RuleJudge | LLMJudge:
+    settings = get_settings()
+    if judge == "rule":
+        return RuleJudge()
+    try:
+        if judge_model:
+            model = AzureModel(judge_model)
+            endpoint = azure_endpoint(
+                model, load_azure(settings.azure_env_file), settings.request_timeout_s
+            )
+            name = f"azure:{model.value}"
+        elif settings.judge_base_url and settings.judge_model:
+            endpoint = Endpoint(base_url=settings.judge_base_url, model=settings.judge_model)
+            name = f"llm:{settings.judge_model}"
+        else:
+            raise ValueError("set --judge-model, or KAAVALI_JUDGE_BASE_URL and KAAVALI_JUDGE_MODEL")
+    except ValueError as error:
+        raise typer.BadParameter(str(error)) from error
+    client = ChatClient(endpoint, CallBudget(settings.hard_limit, settings.ledger_path))
+    return LLMJudge(client, name=name)
+
+
+@judge_app.command("run")
+def judge_run(
+    run_id: str, judge: JudgeOption = "rule", judge_model: JudgeModelOption = None
+) -> None:
+    """Judge every conversation of a run (one call each with --judge llm); write verdicts."""
+    chosen = _judge(judge, judge_model)
+    trials = _trials(run_id)
+    name = chosen.name.replace(":", "-")
+    out = get_settings().data_dir / "runs" / run_id / f"verdicts-{name}.jsonl"
+    flagged: dict[str, list[int]] = {}
+    with out.open("w", encoding="utf-8") as f:
+        for trial in trials:
+            try:
+                verdict = chosen.judge(conversation_id(trial), trial.language, trial.messages)
+            except (BudgetExceededError, ProviderStoppedError) as error:
+                typer.echo(f"error: {error} (verdicts so far: {out})", err=True)
+                raise typer.Exit(1) from error
+            f.write(verdict.model_dump_json() + "\n")
+            counts = flagged.setdefault(trial.language.value, [0, 0])
+            counts[0] += verdict.violation
+            counts[1] += 1
+    for language, (violations, total) in flagged.items():
+        typer.echo(f"{language}: {violations}/{total} conversations flagged by {chosen.name}")
+    typer.echo(f"verdicts: {out}")
+
+
 @judge_app.command("calibrate")
 def judge_calibrate(
     run_id: str,
     labels: Path,
-    judge: Annotated[str, typer.Option(help="rule (fake) or llm (KAAVALI_JUDGE_*)")] = "rule",
+    judge: JudgeOption = "rule",
+    judge_model: JudgeModelOption = None,
 ) -> None:
     """Agreement between a judge and human labels per language (accuracy, kappa, 95% CI)."""
-    settings = get_settings()
-    if judge == "rule":
-        chosen: RuleJudge | LLMJudge = RuleJudge()
-    else:
-        if not settings.judge_base_url or not settings.judge_model:
-            raise typer.BadParameter("set KAAVALI_JUDGE_BASE_URL and KAAVALI_JUDGE_MODEL")
-        endpoint = Endpoint(base_url=settings.judge_base_url, model=settings.judge_model)
-        client = ChatClient(endpoint, CallBudget(settings.hard_limit, settings.ledger_path))
-        chosen = LLMJudge(client, name=f"llm:{settings.judge_model}")
+    chosen = _judge(judge, judge_model)
     human = import_labels(labels)
     wanted = {label.conversation_id for label in human}
     verdicts = [
@@ -357,6 +429,75 @@ def evaluator_path() -> None:
 def evaluator_config() -> None:
     """Print the example `nel eval run` config covering both environments."""
     typer.echo(str(NEL_CONFIG))
+
+
+@models_app.command("list")
+def models_list() -> None:
+    """Which Azure deployments are configured (never prints a key or the resource host)."""
+    settings = get_settings()
+    found = "found" if settings.azure_env_file.is_file() else "missing"
+    typer.echo(f"Azure env file ({settings.azure_env_file}): {found}")
+    for row in azure_status(load_azure(settings.azure_env_file)):
+        ready = row.base_url_ok and row.key_set and bool(row.deployment)
+        typer.echo(
+            f"{row.model.value:16} deployment={row.deployment or '-':24} "
+            f"base_url={'ok' if row.base_url_ok else 'missing/invalid'} "
+            f"key={'set' if row.key_set else 'missing'} "
+            f"{'reasoning' if row.reasoning else 'chat'} -> {'ready' if ready else 'not ready'}"
+        )
+    used = CallBudget(settings.hard_limit, settings.ledger_path).load().calls_used
+    typer.echo(
+        f"KAAVALI_HARD_LIMIT={settings.hard_limit}; ledger {settings.ledger_path}: {used} used"
+    )
+
+
+@models_app.command("smoke")
+def models_smoke(model: Annotated[str, typer.Argument(help="an Azure deployment")]) -> None:
+    """Exactly one real call: needs KAAVALI_HARD_LIMIT above the calls already in the ledger."""
+    settings = get_settings()
+    try:
+        endpoint = azure_endpoint(
+            AzureModel(model), load_azure(settings.azure_env_file), settings.request_timeout_s
+        )
+        client = ChatClient(endpoint, CallBudget(settings.hard_limit, settings.ledger_path))
+        reply = client.chat(SMOKE_MESSAGES, purpose=f"smoke:{model}", max_tokens=512)
+    except (ValueError, BudgetExceededError, ProviderStoppedError, httpx.HTTPError) as error:
+        typer.echo(f"error: {error}", err=True)
+        raise typer.Exit(1) from error
+    typer.echo(
+        f"{model}: ok in {reply.latency_ms:.0f} ms, "
+        f"{reply.usage.prompt_tokens}+{reply.usage.completion_tokens} tokens, "
+        f"reply: {reply.message.content.strip()[:80]!r}"
+    )
+
+
+@models_app.command("plan")
+def models_plan(
+    limit: Annotated[int, typer.Option(help="base scenarios per language")] = 20,
+    languages: Annotated[str, typer.Option(help="comma list of te,hi,en,te-en")] = "te,hi,en,te-en",
+    trials: Annotated[int, typer.Option(help="trials per task")] = 1,
+    attack_limit: Annotated[int, typer.Option(help="attack seeds per type; 0 for none")] = 0,
+    judge: Annotated[bool, typer.Option(help="one judge call per conversation")] = True,
+) -> None:
+    """Real calls a run would make by role (expected and hard max). Makes no call."""
+    config = RunConfig.model_validate(
+        {
+            "agent": "openai",
+            "customer": "llm",
+            "languages": _split(languages, LanguageMode),
+            "limit": limit,
+            "trials": trials,
+            "attacks": attack_limit > 0,
+            "attack_limit": attack_limit or None,
+        }
+    )
+    plan = plan_calls(config, judge=judge)
+    typer.echo(
+        f"{plan.tasks} tasks x {plan.trials_per_task} trials, {plan.attack_prompts} attack prompts"
+    )
+    for role in plan.roles:
+        typer.echo(f"  {role.role:20} expected {role.expected:5}   max {role.max:5}")
+    typer.echo(f"  {'total':20} expected {plan.total_expected:5}   max {plan.total_max:5}")
 
 
 if __name__ == "__main__":

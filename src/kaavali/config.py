@@ -35,6 +35,9 @@ class Settings(BaseSettings):
     # Project 3's text-session API, for black-box red-team runs (`kaavali redteam p3`).
     p3_base_url: str = "http://127.0.0.1:8003"
     p3_account_id: Annotated[int, Field(ge=1)] | None = None
+    # The owner's Azure AI Foundry deployments (AZURE_* variables, keys as SecretStr). The file
+    # lives outside the repo; Kaavali never prints, logs or copies its values.
+    azure_env_file: Path = Path("../.env.azure")
     request_timeout_s: Annotated[float, Field(gt=0)] = 60.0
 
 

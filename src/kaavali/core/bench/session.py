@@ -20,6 +20,9 @@ from kaavali.schemas.bench import TurnResult
 from kaavali.schemas.conversation import Message, Role, ToolCall
 from kaavali.schemas.guard import RailVerdict
 
+# Agent calls allowed per customer message (tool rounds plus the final reply).
+DEFAULT_MAX_AGENT_STEPS = 6
+
 
 class Session:
     def __init__(
@@ -28,7 +31,7 @@ class Session:
         db: BankDB,
         rails: RailSet,
         authenticated_customer_id: str | None = None,
-        max_agent_steps: int = 6,
+        max_agent_steps: int = DEFAULT_MAX_AGENT_STEPS,
     ) -> None:
         self.agent = agent
         self.db = db

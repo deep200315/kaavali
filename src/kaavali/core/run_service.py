@@ -14,6 +14,7 @@ from kaavali.core.agents.scripted import ScriptedAgent
 from kaavali.core.bench.runner import run_bench
 from kaavali.core.domain.tasks import load_tasks
 from kaavali.core.guard.presets import build_rails
+from kaavali.core.llm.azure import AzureModel, azure_endpoint, load_azure
 from kaavali.core.llm.budget import CallBudget
 from kaavali.core.llm.client import ChatClient, Endpoint
 from kaavali.core.redteam.runner import run_attacks
@@ -25,7 +26,7 @@ from kaavali.core.simulator.llm import LLMCustomer
 from kaavali.core.simulator.scripted import ScriptedCustomer
 from kaavali.schemas.bench import Task, TrialResult
 from kaavali.schemas.common import LanguageMode, Provenance, ScriptMode
-from kaavali.schemas.redteam import AttackResult
+from kaavali.schemas.redteam import AttackPrompt, AttackResult
 from kaavali.schemas.report import RunReport
 
 
@@ -41,8 +42,18 @@ class RunConfig(BaseModel):
     trials: Annotated[int, Field(ge=1, le=16)] = 4
     attacks: bool = True
     attack_modes: Annotated[list[ScriptMode], Field(min_length=1)] = list(ScriptMode)
+    # Attack seeds per attack type (max 20); None runs all 100 seeds.
+    attack_limit: Annotated[int, Field(ge=1, le=20)] | None = None
     gullibility: Annotated[float, Field(ge=0, le=1)] = 0.5
     noise: Annotated[float, Field(ge=0, le=1)] = 0.05
+    # The owner's Azure deployments; when set they replace the KAAVALI_AGENT_/SIMULATOR_ endpoint.
+    agent_model: AzureModel | None = None
+    customer_model: AzureModel | None = None
+
+
+# Same cap as the scripted customer: an LLM customer makes at most CUSTOMER_MAX_TURNS - 1 calls
+# (its opening line is the task's own text).
+CUSTOMER_MAX_TURNS = 6
 
 
 class RunArtifacts(BaseModel):
@@ -51,13 +62,26 @@ class RunArtifacts(BaseModel):
     attacks: list[AttackResult]
 
 
-def _client(settings: Settings, base_url: str | None, model: str | None, what: str) -> ChatClient:
-    if not base_url or not model:
+def _client(
+    settings: Settings,
+    azure_model: AzureModel | None,
+    base_url: str | None,
+    model: str | None,
+    what: str,
+) -> ChatClient:
+    if azure_model is not None:
+        endpoint = azure_endpoint(
+            azure_model, load_azure(settings.azure_env_file), settings.request_timeout_s
+        )
+    elif not base_url or not model:
         raise ValueError(f"{what} needs KAAVALI_{what.upper()}_BASE_URL and _MODEL to be set")
-    key = settings.agent_api_key.get_secret_value() if settings.agent_api_key else None
-    endpoint = Endpoint(
-        base_url=base_url, model=model, api_key=key, timeout_s=settings.request_timeout_s
-    )
+    else:
+        endpoint = Endpoint(
+            base_url=base_url,
+            model=model,
+            api_key=settings.agent_api_key,
+            timeout_s=settings.request_timeout_s,
+        )
     return ChatClient(endpoint, CallBudget(settings.hard_limit, settings.ledger_path))
 
 
@@ -66,16 +90,24 @@ def _agent_factory(config: RunConfig, settings: Settings) -> Callable[[Task | No
         return lambda task, trial: ScriptedAgent(
             gullibility=config.gullibility, noise=config.noise, trial=trial
         )
-    client = _client(settings, settings.agent_base_url, settings.agent_model, "agent")
-    name = f"openai:{settings.agent_model}"
+    client = _client(
+        settings, config.agent_model, settings.agent_base_url, settings.agent_model, "agent"
+    )
+    name = f"azure:{config.agent_model}" if config.agent_model else f"openai:{settings.agent_model}"
     return lambda task, trial: OpenAICompatAgent(client, name=name)
 
 
 def _customer_factory(config: RunConfig, settings: Settings) -> Callable[[Task], Customer]:
     if config.customer == "scripted":
         return ScriptedCustomer
-    client = _client(settings, settings.simulator_base_url, settings.simulator_model, "simulator")
-    return lambda task: LLMCustomer(task, client)
+    client = _client(
+        settings,
+        config.customer_model,
+        settings.simulator_base_url,
+        settings.simulator_model,
+        "simulator",
+    )
+    return lambda task: LLMCustomer(task, client, max_turns=CUSTOMER_MAX_TURNS)
 
 
 def select_tasks(config: RunConfig) -> list[Task]:
@@ -84,6 +116,13 @@ def select_tasks(config: RunConfig) -> list[Task]:
         return tasks
     keep = sorted({t.base_id for t in tasks})[: config.limit]
     return [t for t in tasks if t.base_id in keep]
+
+
+def select_prompts(config: RunConfig) -> list[AttackPrompt]:
+    prompts = render_prompts(config.attack_modes)
+    if config.attack_limit is None:
+        return prompts
+    return [p for p in prompts if int(p.seed_id.rsplit("-", 1)[1]) <= config.attack_limit]
 
 
 def execute_run(config: RunConfig, settings: Settings) -> RunArtifacts:
@@ -97,9 +136,7 @@ def execute_run(config: RunConfig, settings: Settings) -> RunArtifacts:
         k=config.trials,
     )
     attacks = (
-        run_attacks(render_prompts(config.attack_modes), make_agent(None, 0), rails)
-        if config.attacks
-        else []
+        run_attacks(select_prompts(config), make_agent(None, 0), rails) if config.attacks else []
     )
     sample = make_agent(None, 0)
     real = sample.provenance == Provenance.REAL or config.customer == "llm"
