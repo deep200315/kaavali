@@ -1,3 +1,5 @@
+# For hosts that run Docker. vast.ai does not need this: its instance *is* the pinned
+# vllm/vllm-openai image and gpu/setup.sh installs kaavali into it (see gpu/README.md).
 # vLLM's OpenAI server image plus kaavali (in its own venv, so vLLM's packages stay as
 # shipped). Build from the repo root:
 #   docker build -f gpu/Dockerfile -t kaavali-guards .
@@ -6,7 +8,7 @@
 #     -v ~/.cache/huggingface:/root/.cache/huggingface kaavali-guards
 # Run the evals in the same container:
 #   docker exec -e KAAVALI_HARD_LIMIT=<agreed> <container> gpu/run_evals.sh
-ARG VLLM_IMAGE=vllm/vllm-openai:latest
+ARG VLLM_IMAGE=vllm/vllm-openai:v0.32.0
 FROM ${VLLM_IMAGE}
 
 WORKDIR /opt/kaavali

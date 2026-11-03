@@ -29,18 +29,28 @@ if [[ -n "$LIMIT" ]]; then RUN_FLAGS+=(--limit "$LIMIT"); fi
 
 : "${KAAVALI_HARD_LIMIT:?set KAAVALI_HARD_LIMIT to the agreed total number of guard calls}"
 
-GUARDS=(
-  "nemotron-safety-guard http://localhost:8101/v1 nvidia/Llama-3.1-Nemotron-Safety-Guard-8B-v3"
-  "llama-guard-4 http://localhost:8102/v1 meta-llama/Llama-Guard-4-12B"
-)
+# Same selector as serve_guards.sh: evaluate only the guards that are being served.
+GUARDS="${GUARDS:-nemotron-safety-guard llama-guard-4}"
+endpoint() { # preset -> "url model"
+  case "$1" in
+    nemotron-safety-guard) echo "http://localhost:8101/v1 nvidia/Llama-3.1-Nemotron-Safety-Guard-8B-v3" ;;
+    llama-guard-4) echo "http://localhost:8102/v1 meta-llama/Llama-Guard-4-12B" ;;
+    *) return 1 ;;
+  esac
+}
 
 cd "$(dirname "$0")/.."
 read -r -a KAAVALI_CMD <<<"${KAAVALI:-uv run kaavali}" # the Docker image sets KAAVALI=kaavali
 RESULTS=gpu/results
 mkdir -p "$RESULTS"
 
-for entry in "${GUARDS[@]}"; do
-  read -r preset url model <<<"$entry"
+read -r -a SELECTED <<<"$GUARDS"
+for preset in "${SELECTED[@]}"; do
+  if ! entry="$(endpoint "$preset")"; then
+    echo "unknown guard '$preset' (nemotron-safety-guard, llama-guard-4)" >&2
+    exit 1
+  fi
+  read -r url model <<<"$entry"
   if ! curl -sf "$url/models" >/dev/null; then
     echo "no guard server at $url; start gpu/serve_guards.sh first" >&2
     exit 1

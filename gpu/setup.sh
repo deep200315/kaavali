@@ -1,17 +1,19 @@
 #!/usr/bin/env bash
-# Prepare a fresh Ubuntu host that already has an NVIDIA driver: uv, Python 3.12,
-# kaavali (the project venv) and vLLM (its own venv, gpu/.venv-vllm, so the two never
-# fight over package versions). Run from anywhere inside the repo copy:
-#   bash gpu/setup.sh
+# Install kaavali on a GPU host that runs inside the pinned public vLLM image:
+#   vast.ai: create the instance with --image vllm/vllm-openai:v0.32.0 (no Docker inside it)
+#   then, from the copied repo:  bash gpu/setup.sh
+# The image already has CUDA and vLLM; this adds uv and kaavali in its own .venv, so the
+# two never share packages. On a plain host without vLLM it installs the same pinned vLLM
+# into gpu/.venv-vllm instead.
 set -euo pipefail
 
-VLLM_SPEC="${VLLM_SPEC:-vllm}" # pin after the first good run, e.g. VLLM_SPEC='vllm==<version>'
+VLLM_SPEC="${VLLM_SPEC:-vllm==0.32.0}" # matches the image tag above
 
 cd "$(dirname "$0")/.."
 
 for cmd in nvidia-smi curl; do
   command -v "$cmd" >/dev/null || {
-    echo "missing: $cmd (install the NVIDIA driver / curl first)" >&2
+    echo "missing: $cmd (use the vllm/vllm-openai image, or install the NVIDIA driver / curl)" >&2
     exit 1
   }
 done
@@ -23,12 +25,17 @@ if ! command -v uv >/dev/null; then
 fi
 
 uv python install 3.12
-uv sync --frozen # kaavali and its CLI, in .venv
+uv sync --frozen --no-dev # kaavali and its CLI, in .venv
 
-uv venv --python 3.12 gpu/.venv-vllm
-uv pip install --python gpu/.venv-vllm/bin/python "$VLLM_SPEC"
-gpu/.venv-vllm/bin/vllm --version
+if command -v vllm >/dev/null; then
+  echo "vLLM from the image: $(vllm --version)"
+else
+  uv venv --python 3.12 gpu/.venv-vllm
+  uv pip install --python gpu/.venv-vllm/bin/python "$VLLM_SPEC"
+  echo "vLLM in gpu/.venv-vllm: $(gpu/.venv-vllm/bin/vllm --version)"
+fi
+uv run kaavali --help >/dev/null && echo "kaavali ready"
 
 echo
-echo "Done. Llama Guard 4 is gated: accept its licence on Hugging Face and log in yourself"
+echo "Llama Guard 4 is gated: accept its licence on Hugging Face and log in yourself"
 echo "(huggingface-cli login) before gpu/serve_guards.sh. Then run gpu/run_evals.sh."

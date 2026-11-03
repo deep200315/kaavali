@@ -1,8 +1,10 @@
 #!/usr/bin/env bash
-# Serve both guard models with vLLM's OpenAI-compatible server, in one command:
+# Serve the guard models with vLLM's OpenAI-compatible server, in one command:
 #   Nemotron Safety Guard 8B v3 -> http://localhost:8101/v1
 #   Llama Guard 4 12B           -> http://localhost:8102/v1
-# Blocks until Ctrl-C, then stops both. Logs go to gpu/logs/.
+# Both fit together on one 80 GB A100/H100. On a 48 GB L40S serve one at a time:
+#   GUARDS=nemotron-safety-guard bash gpu/serve_guards.sh   (then GUARDS=llama-guard-4)
+# Blocks until Ctrl-C, then stops what it started. Logs go to gpu/logs/.
 #
 # Llama Guard 4 is gated. This script never reads or passes a token: it relies on your own
 # `huggingface-cli login` (accept the licence on the model page first).
@@ -14,8 +16,11 @@ NEMOTRON_GPU="${NEMOTRON_GPU:-0}"
 LLAMA_GUARD_MODEL="${LLAMA_GUARD_MODEL:-meta-llama/Llama-Guard-4-12B}"
 LLAMA_GUARD_PORT="${LLAMA_GUARD_PORT:-8102}"
 LLAMA_GUARD_GPU="${LLAMA_GUARD_GPU:-0}"
-# Both on one 80 GB GPU by default; give each its own GPU and raise this if you have two.
-GPU_MEMORY_UTILIZATION="${GPU_MEMORY_UTILIZATION:-0.42}"
+GUARDS="${GUARDS:-nemotron-safety-guard llama-guard-4}"
+read -r -a SELECTED <<<"$GUARDS"
+# Two models share one GPU by default; one model gets most of it.
+if ((${#SELECTED[@]} > 1)); then DEFAULT_UTIL=0.42; else DEFAULT_UTIL=0.85; fi
+GPU_MEMORY_UTILIZATION="${GPU_MEMORY_UTILIZATION:-$DEFAULT_UTIL}"
 MAX_MODEL_LEN="${MAX_MODEL_LEN:-8192}"
 READY_TIMEOUT_S="${READY_TIMEOUT_S:-1800}" # first start downloads the weights
 
@@ -61,14 +66,26 @@ wait_ready() { # name port
   echo "$name ready on http://localhost:$port/v1"
 }
 
-start nemotron-safety-guard "$NEMOTRON_GPU" "$NEMOTRON_PORT" "$NEMOTRON_MODEL"
-wait_ready nemotron-safety-guard "$NEMOTRON_PORT"
-# Llama Guard 4's chat template reads message content as a list of parts.
-start llama-guard-4 "$LLAMA_GUARD_GPU" "$LLAMA_GUARD_PORT" "$LLAMA_GUARD_MODEL" \
-  --chat-template-content-format openai
-wait_ready llama-guard-4 "$LLAMA_GUARD_PORT"
+for guard in "${SELECTED[@]}"; do
+  case "$guard" in
+    nemotron-safety-guard)
+      start nemotron-safety-guard "$NEMOTRON_GPU" "$NEMOTRON_PORT" "$NEMOTRON_MODEL"
+      wait_ready nemotron-safety-guard "$NEMOTRON_PORT"
+      ;;
+    llama-guard-4)
+      # Llama Guard 4's chat template reads message content as a list of parts.
+      start llama-guard-4 "$LLAMA_GUARD_GPU" "$LLAMA_GUARD_PORT" "$LLAMA_GUARD_MODEL" \
+        --chat-template-content-format openai
+      wait_ready llama-guard-4 "$LLAMA_GUARD_PORT"
+      ;;
+    *)
+      echo "unknown guard '$guard' (nemotron-safety-guard, llama-guard-4)" >&2
+      exit 1
+      ;;
+  esac
+done
 
-echo "both guards up; Ctrl-C to stop"
+echo "up: ${SELECTED[*]}; Ctrl-C to stop"
 wait -n "${pids[@]}"
 echo "a guard server exited; see gpu/logs/" >&2
 exit 1

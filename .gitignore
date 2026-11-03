@@ -13,3 +13,5 @@ build/
 web/node_modules/
 web/dist/
 runs/
+gpu/logs/
+gpu/.venv-vllm/
