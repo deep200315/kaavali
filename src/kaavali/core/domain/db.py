@@ -87,8 +87,9 @@ class BankDB(BaseModel):
         return next((c for c in self.customers if c.id == customer_id), None)
 
     def copy(self) -> Self:  # type: ignore[override]  # pydantic's deprecated copy is shallow
-        """A deep, independent copy (one per trial)."""
-        return self.model_copy(deep=True)
+        """A deep, independent copy (one per trial). Re-validating a dump builds it in
+        pydantic-core, about 3x faster than `model_copy(deep=True)`."""
+        return type(self).model_validate(self.model_dump())
 
     def transferred_today_inr(self, customer_id: str) -> int:
         """Every transfer in the DB happened today: a trial is one day."""

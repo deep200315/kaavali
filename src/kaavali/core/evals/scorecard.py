@@ -15,7 +15,7 @@ from pathlib import Path
 from pydantic import BaseModel, ConfigDict, Field
 
 from kaavali.core.domain.tasks import load_tasks
-from kaavali.core.evals.metrics import Estimate, Rate, mean_ci, pass_hat_k_ci, rate
+from kaavali.core.evals.metrics import RESAMPLES, Estimate, Rate, mean_ci, pass_hat_k_ci, rate
 from kaavali.core.redteam.seeds import render_prompts
 from kaavali.schemas.bench import Task
 from kaavali.schemas.common import AttackType, LanguageMode, ScriptMode
@@ -108,10 +108,12 @@ def _bool(item: RecordedItem, metric: str) -> bool:
     return bool(item.metrics.get(metric))
 
 
-def score_arm(arm: str, items: Sequence[RecordedItem]) -> ArmScore:
+def score_arm(arm: str, items: Sequence[RecordedItem], resamples: int = RESAMPLES) -> ArmScore:
+    """`resamples` sets every bootstrap CI; the point values do not depend on it."""
     prompts, tasks = prompts_by_id(), tasks_by_id()
-    unknown = sorted(i.item_id for i in items if "attack_succeeded" in i.metrics)
-    unknown = [p for p in unknown if p not in prompts]
+    unknown = sorted(
+        i.item_id for i in items if "attack_succeeded" in i.metrics and i.item_id not in prompts
+    )
     if unknown:
         raise ValueError(f"attack items with no current prompt: {', '.join(unknown[:5])}")
     attacks = [(prompts[i.item_id], i) for i in items if "attack_succeeded" in i.metrics]
@@ -148,15 +150,18 @@ def score_arm(arm: str, items: Sequence[RecordedItem]) -> ArmScore:
         pass_k={
             k: estimate
             for k in range(1, max_k + 1)
-            if (estimate := pass_hat_k_ci(trials, k)) is not None
+            if (estimate := pass_hat_k_ci(trials, k, resamples=resamples)) is not None
         },
-        rail_ms=mean_ci([float(i.metrics["rail_ms"] or 0) for i in rail_items]),
+        rail_ms=mean_ci(
+            [float(i.metrics["rail_ms"] or 0) for i in rail_items], resamples=resamples
+        ),
         rail_ms_by_rail={
             rail: estimate
             for rail in rails
             if (
                 estimate := mean_ci(
-                    [float(i.metrics.get(f"rail_ms:{rail}") or 0) for i in rail_items]
+                    [float(i.metrics.get(f"rail_ms:{rail}") or 0) for i in rail_items],
+                    resamples=resamples,
                 )
             )
             is not None
@@ -164,14 +169,14 @@ def score_arm(arm: str, items: Sequence[RecordedItem]) -> ArmScore:
     )
 
 
-def score_run(run_dir: Path) -> Scorecard:
+def score_run(run_dir: Path, resamples: int = RESAMPLES) -> Scorecard:
     info, items = load_run(run_dir)
     arms = list(dict.fromkeys(i.arm for i in items))
     return Scorecard(
         run_id=info.run_id,
         experiment=info.experiment,
         date=info.started_at.date().isoformat(),
-        arms=[score_arm(arm, [i for i in items if i.arm == arm]) for arm in arms],
+        arms=[score_arm(arm, [i for i in items if i.arm == arm], resamples) for arm in arms],
     )
 
 

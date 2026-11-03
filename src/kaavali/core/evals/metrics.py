@@ -6,6 +6,9 @@ scorecard, the gate and the tests share it.
   approximation collapses to a zero-width interval.
 - pass^k is tau-bench's mean over tasks of C(c, k) / C(n, k) (`kaavali.core.bench.passk`). Its
   CI is a percentile bootstrap over tasks: trials of one task are not independent, tasks are.
+  When every task's value is 0 or 1 (always so with exactly k trials), pass^k is the share of
+  tasks that passed, and it gets the Wilson interval over tasks instead: a bootstrap of 30/30
+  would claim [1, 1].
 - Rail latency is the mean milliseconds rails added per item, with a percentile-bootstrap CI.
 """
 
@@ -79,8 +82,8 @@ class Estimate(BaseModel):
 def pass_hat_k_ci(
     outcomes: Mapping[str, Sequence[bool]], k: int, *, resamples: int = RESAMPLES, seed: int = SEED
 ) -> Estimate | None:
-    """pass^k over tasks (task id -> trial outcomes), bootstrapped over tasks. None when no task
-    has k trials."""
+    """pass^k over tasks (task id -> trial outcomes), with n = tasks that have at least k trials.
+    None when no task has k trials."""
     counts = [(len(v), sum(v)) for v in outcomes.values() if len(v) >= k]
     if not counts:
         return None
@@ -88,11 +91,12 @@ def pass_hat_k_ci(
     def statistic(sample: Sequence[tuple[int, int]]) -> float:
         return pass_hat_k_counts({str(i): nc for i, nc in enumerate(sample)}, k)
 
-    return Estimate(
-        value=statistic(counts),
-        ci=bootstrap_ci(counts, statistic, n_resamples=resamples, seed=seed, level=LEVEL),
-        n=len(counts),
-    )
+    per_task = [statistic([nc]) for nc in counts]
+    if all(v in (0.0, 1.0) for v in per_task):
+        ci = wilson(int(sum(per_task)), len(per_task))
+    else:
+        ci = bootstrap_ci(counts, statistic, n_resamples=resamples, seed=seed, level=LEVEL)
+    return Estimate(value=statistic(counts), ci=ci, n=len(counts))
 
 
 def mean_ci(

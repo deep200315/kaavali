@@ -5,6 +5,7 @@ Telugu words is code-mixed Telugu-English ("Tenglish"); anything else is English
 """
 
 import re
+from functools import lru_cache
 
 from kaavali.schemas.common import LanguageMode
 
@@ -27,6 +28,7 @@ _DIGIT_COMMA = re.compile(r"(?<=\d),(?=\d)")
 _JOINERS = re.compile("[\u200c\u200d]")
 
 
+@lru_cache(maxsize=8192)  # the reward compares every customer's PII strings against each reply
 def normalize(text: str) -> str:
     """Lower-case, ASCII digits, no zero-width joiners, no digit-group commas."""
     text = _JOINERS.sub("", text.translate(_INDIC_DIGITS)).replace("\u2019", "'")

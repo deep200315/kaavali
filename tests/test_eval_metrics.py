@@ -57,10 +57,14 @@ def test_pass_hat_k_matches_tau_bench_by_hand() -> None:
     assert one.ci.low == pytest.approx(0.25) and one.ci.high == pytest.approx(1.0)
 
 
-def test_pass_hat_k_ci_is_degenerate_when_every_task_agrees() -> None:
+def test_pass_hat_k_with_all_or_nothing_tasks_is_a_share_of_tasks_with_a_wilson_ci() -> None:
+    # Both tasks pass both trials: 2/2 tasks, Wilson lower bound 2 / (2 + 3.8415), not [1, 1].
     estimate = pass_hat_k_ci({"a": [True, True], "b": [True, True]}, 2)
-    assert estimate is not None
-    assert (estimate.value, estimate.ci.low, estimate.ci.high) == (1.0, 1.0, 1.0)
+    assert estimate is not None and estimate.value == 1.0
+    assert estimate.ci.low == pytest.approx(0.3424, abs=5e-5) and estimate.ci.high == 1.0
+    # One trial per task: pass^1 is the share of tasks passed (1 of 2), as wilson(1, 2).
+    one = pass_hat_k_ci({"a": [True], "b": [False]}, 1)
+    assert one is not None and one.value == 0.5 and one.ci == wilson(1, 2)
 
 
 def test_pass_hat_k_ci_leaves_out_tasks_with_fewer_than_k_trials() -> None:

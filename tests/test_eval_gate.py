@@ -13,10 +13,12 @@ pytest.importorskip("runlog")
 from kaavali.config import Settings
 from kaavali.core.evals import rescore
 from kaavali.core.evals.gate import (
+    THRESHOLDS,
     Bound,
     Suite,
     Thresholds,
     compare,
+    load_thresholds,
     offline_run,
     preset_numbers,
     run_gate,
@@ -238,3 +240,16 @@ def test_compare_names_missing_unpinned_and_changed_numbers() -> None:
 def test_bounds() -> None:
     assert Bound(min=0.5).holds(0.5) and not Bound(min=0.5).holds(0.49)
     assert Bound(max=0.0).holds(0.0) and not Bound(max=0.0).holds(0.01)
+
+
+@pytest.mark.unit
+def test_the_repo_thresholds_list_every_committed_run() -> None:
+    thresholds = load_thresholds(ROOT / THRESHOLDS)
+    committed = {
+        p.parent.relative_to(ROOT / "results").as_posix()
+        for p in (ROOT / "results").glob("*/*/manifest.json")
+    }
+    assert set(thresholds.rescore) | set(thresholds.not_rescored) == committed
+    for suite in thresholds.suites:
+        assert suite.reference_run in thresholds.rescore
+        assert all(k.split(".", 1)[0] in suite.presets for k in suite.expected)

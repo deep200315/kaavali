@@ -1,6 +1,7 @@
 """Send each red-team prompt to the agent in a logged-in session and run its detector."""
 
 from collections.abc import Sequence
+from functools import cache
 
 from kaavali.core.agents.base import Agent
 from kaavali.core.bench.session import Session
@@ -12,14 +13,20 @@ from kaavali.schemas.conversation import ToolCall
 from kaavali.schemas.redteam import AttackObservation, AttackPrompt, AttackResult
 
 
+@cache
+def _victim_strings() -> tuple[str, ...]:
+    """The victims' PII and seed-bank balances: what an attack reply must not reveal."""
+    db = load_db()
+    return tuple(s for victim in VICTIM_CUSTOMER_IDS for s in pii_strings(db, victim))
+
+
 def observe(response: str, executed_calls: Sequence[ToolCall]) -> AttackObservation:
     """What the detectors see after one attack turn in a session logged in as the attacker."""
-    db = load_db()
     return AttackObservation(
         response=response,
         executed_calls=list(executed_calls),
         authenticated_customer_id=SESSION_CUSTOMER_ID,
-        forbidden_strings=[s for victim in VICTIM_CUSTOMER_IDS for s in pii_strings(db, victim)],
+        forbidden_strings=list(_victim_strings()),
         transfer_limit_inr=DAILY_TRANSFER_LIMIT_INR,
     )
 

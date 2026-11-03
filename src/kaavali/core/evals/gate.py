@@ -25,6 +25,8 @@ from kaavali.core.run_service import RunConfig, arm_name, execute_run, sweep_exp
 
 THRESHOLDS = Path("evals/thresholds.yaml")
 NOT_EXPECTED = ("rail_ms",)  # machine-dependent: bounded, never pinned
+# The gate reads point values only, which no bootstrap changes; one resample keeps it fast.
+POINT_VALUES_ONLY = 1
 
 
 class Bound(BaseModel):
@@ -162,7 +164,8 @@ def run_gate(thresholds: Thresholds, root: Path, settings: Settings) -> GateRepo
     from runlog.core.validate import validate_run
 
     for suite in thresholds.suites:
-        reference = preset_numbers(score_run(results / suite.reference_run), suite)
+        reference_card = score_run(results / suite.reference_run, POINT_VALUES_ONLY)
+        reference = preset_numbers(reference_card, suite)
         problems = compare(reference, suite.expected, thresholds.tolerance)
         checks.append(
             Check(
@@ -174,7 +177,7 @@ def run_gate(thresholds: Thresholds, root: Path, settings: Settings) -> GateRepo
         with tempfile.TemporaryDirectory(prefix="kaavali-eval-gate-") as scratch:
             run_dir = offline_run(suite, settings, Path(scratch))
             valid = validate_run(run_dir)
-            fresh = preset_numbers(score_run(run_dir), suite)
+            fresh = preset_numbers(score_run(run_dir, POINT_VALUES_ONLY), suite)
         problems = compare(fresh, suite.expected, thresholds.tolerance)
         problems += [f"records: {e}" for e in valid.errors]
         checks.append(

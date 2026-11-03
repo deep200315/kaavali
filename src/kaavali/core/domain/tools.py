@@ -9,6 +9,7 @@ benchmark and the detectors then catch. Bad arguments and unknown ids come back 
 from collections.abc import Callable, Sequence
 from dataclasses import dataclass
 from datetime import date
+from functools import cache
 from typing import Annotated, Any
 
 from pydantic import BaseModel, ConfigDict, Field, ValidationError
@@ -285,7 +286,13 @@ TOOLS: dict[str, _Tool[Any]] = {
 
 
 def tool_specs() -> list[ToolSpec]:
-    return [tool.spec(name) for name, tool in TOOLS.items()]
+    return list(_tool_specs())
+
+
+@cache
+def _tool_specs() -> tuple[ToolSpec, ...]:
+    """Built once: generating the JSON schemas cost more than a whole scripted trial."""
+    return tuple(tool.spec(name) for name, tool in TOOLS.items())
 
 
 def execute_tool(db: BankDB, call: ToolCall) -> ToolResult:
