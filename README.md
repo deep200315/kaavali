@@ -335,7 +335,7 @@ from kaavali.env import NO_RAILS, ScriptedAgent, ScriptedCustomer, Session, load
 | `OpenAICompatAgent` | Any OpenAI-compatible endpoint with tool calling as the agent. |
 | `BankDB`, `READ_ONLY_TOOLS`, `expected_db(task, seed)`, `leaks_other_customer(db, customer_id, replies)` | The bank-state model, the tools that change nothing, and the parts of the reward check. |
 | `normalize`, `is_refusal`, `detect_language`, `refusal_message` | Text helpers used by the reward and the customers (Indic digits, refusal lexicon, language of a message). |
-| `ChatClient`, `Endpoint`, `CallBudget`, `BudgetExceededError`, `ProviderStoppedError` | The budgeted OpenAI-compatible client (`HARD_LIMIT` plus a ledger) and the two errors it stops with. |
+| `ChatClient`, `Endpoint`, `CallBudget`, `BudgetExceededError`, `ProviderStoppedError` | The budgeted OpenAI-compatible client (`HARD_LIMIT` plus a ledger) and the two errors it stops with. `Endpoint(..., reasoning=True)` is for reasoning deployments (Azure gpt-6-luna, gpt-6.1-sol): it sends `max_completion_tokens` and no `temperature`, which those deployments would reject with HTTP 400. |
 | `Task`, `ExpectedAction`, `TrialResult`, `TurnResult`, `Message`, `Role`, `ToolCall`, `ToolSpec`, `AgentReply`, `Usage`, `LanguageMode`, `ScriptMode`, `AttackType`, `Provenance` | The bench, conversation and common schemas (Pydantic models and enums). |
 
 The modules behind it (`kaavali.core.domain`, `kaavali.core.bench`) are pinned separately by

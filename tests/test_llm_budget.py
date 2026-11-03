@@ -64,3 +64,22 @@ def test_stops_on_auth_or_rate_limit(
     with pytest.raises(ProviderStoppedError, match="calls used: 1"):
         _client(tmp_path, 5).chat(HELLO, purpose="agent")
     assert len(calls) == 1
+
+
+@pytest.mark.parametrize("reasoning", [False, True])
+def test_reasoning_endpoints_send_max_completion_tokens_and_no_temperature(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch, reasoning: bool
+) -> None:
+    calls: list[dict[str, Any]] = []
+    monkeypatch.setattr(httpx, "post", _fake_post(200, calls))
+    endpoint = Endpoint(base_url="http://fake/v1", model="m", reasoning=reasoning)
+    ChatClient(endpoint, CallBudget(1, tmp_path / "ledger.json")).chat(
+        HELLO, purpose="agent", temperature=0.7, max_tokens=300
+    )
+    body = calls[0]["json"]
+    if reasoning:
+        assert body["max_completion_tokens"] == 300
+        assert "max_tokens" not in body and "temperature" not in body
+    else:
+        assert body["max_tokens"] == 300 and body["temperature"] == 0.7
+        assert "max_completion_tokens" not in body

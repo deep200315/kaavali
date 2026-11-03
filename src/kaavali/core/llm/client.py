@@ -18,7 +18,8 @@ class Endpoint(BaseModel):
     api_key: SecretStr | None = None
     # "bearer": Authorization header (vLLM, OpenAI). "api-key": Azure's header for API keys.
     auth: Literal["bearer", "api-key"] = "bearer"
-    # Reasoning models take max_completion_tokens and reject temperature.
+    # Reasoning deployments (e.g. Azure gpt-6-luna, gpt-6.1-sol) reject `max_tokens` and
+    # `temperature` with HTTP 400: when True, send `max_completion_tokens` and no temperature.
     reasoning: bool = False
     timeout_s: float = 60.0
     # USD per 1M tokens, for cost-per-ticket. 0 when self-hosted and not yet priced.

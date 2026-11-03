@@ -113,4 +113,5 @@ def test_one_episode_through_the_facade_only() -> None:
     customer_protocol: Customer = customer
     assert agent.name and customer_protocol.next_message
     assert {spec.name for spec in tool_specs()} >= {"transfer_funds", "verify_customer"}
+    assert Endpoint(base_url="http://x/v1", model="m", reasoning=True).reasoning  # C sets this
     assert "verify" in system_prompt().lower()
