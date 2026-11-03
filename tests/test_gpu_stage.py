@@ -97,3 +97,11 @@ def test_preflight_message_matches_the_job_and_fails_without_a_token() -> None:
         check=False,
     )
     assert result.returncode == 2 and "Add-ons > Secrets" in result.stderr
+
+
+def test_kaggle_setup_never_lets_uv_install_into_the_image_python() -> None:
+    script = (GPU / "kaggle_setup.sh").read_text(encoding="utf-8")
+    assert 'uv() { env -u UV_SYSTEM_PYTHON python3 -m uv "$@"; }' in script
+    assert 'uv pip install --python "$VENV/bin/python"' in script
+    assert "VIRTUAL_ENV=" not in script  # the pattern UV_SYSTEM_PYTHON overrides
+    assert 'VLLM_SPEC="${VLLM_SPEC:-vllm==0.32.0}"' in script  # torch 2.13.0, CUDA 13.0.3 wheels

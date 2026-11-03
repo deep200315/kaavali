@@ -33,10 +33,13 @@ kaavali = "kaavali.cli:app"
 
 [tool.uv.sources]
 runlog = { path = "../00-runlog", editable = true }
+vastgpu = { path = "../00-vastgpu", editable = true }
 
 [dependency-groups]
 dev = [
     "runlog",
+    # GPU stages (gpu/vastai.toml): 0.4.2 has the Kaggle launch fix.
+    "vastgpu>=0.4.2",
     "pytest>=8.3",
     "ruff>=0.8",
     "mypy>=1.13",

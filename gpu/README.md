@@ -31,7 +31,7 @@ with the shared `vastgpu` tool. It rents the instance with a watchdog, ships com
 the stage, pulls `gpu/results/` back and destroys the instance:
 
 ```bash
-VG="uv run --project ../00-vastgpu vastgpu"
+VG="uv run vastgpu"   # vastgpu >= 0.4.2, a dev dependency
 ```
 
 ```bash

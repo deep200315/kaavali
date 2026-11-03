@@ -326,8 +326,13 @@ Two paths. Kaggle's free 2×T4 is the plan (`GPU_PLAN.md`), and vast.ai's L40S i
 
 ### Kaggle 2×T4, primary
 
-- **Driver.** `python -m kaavali.core.kaggle_job smoke|guards`, after `gpu/kaggle_setup.sh`
-  (uv, Python 3.12, vLLM 0.32.0, kaavali with runlog).
+- **Driver.** `python -m kaavali.core.kaggle_job smoke|guards`, after `gpu/kaggle_setup.sh`.
+- **Setup.** It installs vLLM 0.32.0 and kaavali with runlog into `gpu/work/venv`, built from
+  the image's Python 3.13. vLLM 0.32.0 pins torch 2.13.0, whose wheels use CUDA 13.0.3, matching
+  Kaggle's CUDA 13.0 driver.
+- **`UV_SYSTEM_PYTHON`.** Kaggle sets it, which sends a plain `uv pip install` into the image's
+  Python and leaves a venv empty. So every uv call names its interpreter with `--python` and runs
+  with `UV_SYSTEM_PYTHON` unset. Setup then checks that torch and vLLM import from the venv.
 - **Serving.** Each guard is served alone with vLLM in fp16 with tensor parallelism over both T4s
   (`--dtype half --tensor-parallel-size 2 --max-model-len 4096`); T4 has no bf16 or FP8.
 - **Both guards fit in fp16, one at a time**, by the memory math (to be confirmed by the smoke).
@@ -355,7 +360,7 @@ Two paths. Kaggle's free 2×T4 is the plan (`GPU_PLAN.md`), and vast.ai's L40S i
   the owner starts one:
 
 ```bash
-export VASTGPU_KAGGLE_USER=deepthanushk VG="uv run --project ../00-vastgpu vastgpu"
+export VASTGPU_KAGGLE_USER=deepthanushk VG="uv run vastgpu"   # vastgpu >= 0.4.2, a dev dependency
 ```
 
 ```bash
@@ -385,7 +390,7 @@ Nemotron-Safety-Guard-8B-v3 and Llama Guard 4 12B in the pinned `vllm/vllm-opena
   within seconds without it.
 
 ```bash
-VG="uv run --project ../00-vastgpu vastgpu"
+VG="uv run vastgpu"   # vastgpu >= 0.4.2, a dev dependency
 ```
 
 ```bash
