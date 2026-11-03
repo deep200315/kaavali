@@ -13,6 +13,8 @@ from kaavali.core.bench.session import Session
 from kaavali.core.domain import db, policy, tasks, tools
 from kaavali.schemas.bench import Task, TrialResult
 
+pytestmark = pytest.mark.unit
+
 CONTRACT: list[tuple[Callable[..., Any], list[str]]] = [
     (tasks.load_tasks, ["language"]),
     (db.load_db, []),

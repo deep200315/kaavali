@@ -22,6 +22,8 @@ from kaavali.schemas.common import LanguageMode, Provenance
 from kaavali.schemas.conversation import AgentReply, Message, Role, ToolCall, ToolSpec, Usage
 from kaavali.schemas.guard import RailKind, RailVerdict, ToolCallContext
 
+pytestmark = pytest.mark.integration
+
 # Stubs
 
 

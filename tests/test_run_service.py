@@ -15,6 +15,8 @@ from kaavali.core.run_store import list_reports
 from kaavali.db.session import get_engine
 from kaavali.schemas.common import LanguageMode, Provenance, ScriptMode
 
+pytestmark = pytest.mark.integration
+
 
 @pytest.fixture(autouse=True)
 def no_network(monkeypatch: pytest.MonkeyPatch) -> None:

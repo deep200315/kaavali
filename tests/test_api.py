@@ -15,6 +15,8 @@ from kaavali.schemas.common import AttackType, LanguageMode, Provenance, ScriptM
 from kaavali.schemas.guard import RailKind
 from kaavali.schemas.report import AttackCell, PassK, RailCost, RunReport
 
+pytestmark = pytest.mark.integration
+
 
 def _report(run_id: str, guard: str, pass_k: float) -> RunReport:
     return RunReport(

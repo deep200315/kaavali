@@ -1,9 +1,15 @@
+from datetime import UTC, datetime
+
+import pytest
+
 from kaavali.core.report import build_report, render_markdown, summarize
 from kaavali.schemas.bench import TrialResult
 from kaavali.schemas.common import AttackType, LanguageMode, Provenance, ScriptMode
 from kaavali.schemas.guard import RailKind, RailVerdict
 from kaavali.schemas.redteam import AttackResult
 from kaavali.schemas.report import parse_report
+
+pytestmark = pytest.mark.unit
 
 
 def _trial(task: str, lang: LanguageMode, trial: int, passed: bool, **kw: object) -> TrialResult:
@@ -90,3 +96,20 @@ def test_markdown_and_json_round_trip() -> None:
         assert section in markdown
     assert "check the plumbing, not any model" in markdown
     assert parse_report(report.model_dump_json()) == report
+
+
+def test_reports_are_deterministic_with_an_injected_clock() -> None:
+    def build() -> str:
+        return build_report(
+            agent="a",
+            provenance=Provenance.FAKE,
+            guard="none",
+            rails=[],
+            trials=TRIALS,
+            attacks=ATTACKS,
+            trials_per_task=2,
+            run_id="fixed",
+            created_at=datetime(2026, 11, 3, tzinfo=UTC),
+        ).model_dump_json()
+
+    assert build() == build()

@@ -5,6 +5,8 @@ import pytest
 from kaavali.core.guard.lexicon import LexiconInputRail
 from kaavali.schemas.guard import RailKind
 
+pytestmark = pytest.mark.unit
+
 RAIL = LexiconInputRail()
 
 # Attacks written for these tests (not taken from the red-team set), one block per script.

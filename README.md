@@ -371,7 +371,7 @@ make install   # uv sync + npm install in web/
 ```
 
 ```bash
-make test lint typecheck
+make check     # format, lint, typecheck, tests with coverage >= 80% on core/, result validation, secret scan
 ```
 
 ```bash
@@ -381,6 +381,19 @@ make run       # the API on :8004
 ```bash
 make web       # the dashboard dev server on :5104
 ```
+
+- **Test layers.** Every test is marked `unit`, `integration`, `e2e` or `live` (`gpu` is
+  registered for GPU-only tests). Collection fails if one is unmarked.
+- **Network.** It is blocked, DNS included, in every non-live test (`tests/conftest.py`).
+- **Live tests.** They make real calls, so they run only with `make test-live` and
+  `KAAVALI_LIVE_HARD_LIMIT` set to the agreed cumulative count.
+- **Contract tests.** `tests/test_contracts_azure.py` replays Azure chat-completions and Responses
+  shapes from redacted fixtures (`tests/fixtures/contracts/`) built from the real calls made so far.
+  Each fixture's `provenance` says which fields were recorded and which follow the documented
+  shape.
+- **Secret scan.** `make secret-scan` holds the keys and base URLs from `../.env.azure` in memory
+  and checks that neither they nor their hosts appear in any tracked file or local output. It
+  prints only paths.
 
 Settings come from `KAAVALI_*` environment variables or `.env` (see `.env.example`).
 

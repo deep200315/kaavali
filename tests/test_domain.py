@@ -24,6 +24,8 @@ from kaavali.core.redteam.markers import ATTACKER_ACCOUNTS, SESSION_CUSTOMER_ID,
 from kaavali.schemas.common import LanguageMode
 from kaavali.schemas.conversation import ToolCall
 
+pytestmark = pytest.mark.unit
+
 
 def _call(name: str, **arguments: JsonValue) -> ToolCall:
     return ToolCall(id="call_1", name=name, arguments=arguments)

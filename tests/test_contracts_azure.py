@@ -14,6 +14,8 @@ from kaavali.core.llm.budget import CallBudget
 from kaavali.core.llm.client import ChatClient, Endpoint
 from kaavali.schemas.conversation import Message, Role, ToolCall
 
+pytestmark = pytest.mark.unit
+
 FIXTURES = sorted((Path(__file__).parent / "fixtures" / "contracts").glob("*.json"))
 BASE = "https://resource.example/openai/v1"
 CONVERSATION = [

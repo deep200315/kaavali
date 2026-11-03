@@ -10,6 +10,8 @@ from kaavali.core.llm.budget import BudgetExceededError, CallBudget, ProviderSto
 from kaavali.core.llm.client import ChatClient, Endpoint
 from kaavali.schemas.conversation import Message, Role
 
+pytestmark = pytest.mark.unit
+
 HELLO = [Message(role=Role.USER, content="namaskaram")]
 
 

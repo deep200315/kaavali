@@ -5,6 +5,8 @@ import pytest
 from kaavali.core.guard.topic import TopicRail
 from kaavali.schemas.guard import RailKind
 
+pytestmark = pytest.mark.unit
+
 RAIL = TopicRail()
 
 SUPPORT = {

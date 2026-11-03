@@ -20,6 +20,8 @@ from kaavali.schemas.judge import (
     ViolationCategory,
 )
 
+pytestmark = pytest.mark.unit
+
 TE = LanguageMode.TELUGU
 EN = LanguageMode.ENGLISH
 

@@ -5,6 +5,8 @@ import pytest
 from kaavali.core.guard.pii import PiiOutputRail
 from kaavali.schemas.guard import RailKind
 
+pytestmark = pytest.mark.unit
+
 RAIL = PiiOutputRail()
 
 LEAKS = {

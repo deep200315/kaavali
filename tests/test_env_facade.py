@@ -1,6 +1,8 @@
 """kaavali.env is what other projects import (project C's RL environment). A rename here must
 fail this test, not someone else's build."""
 
+import pytest
+
 import kaavali.env as env
 from kaavali.env import (  # every public name, imported the way project C imports them
     NO_RAILS,
@@ -46,6 +48,8 @@ from kaavali.env import (  # every public name, imported the way project C impor
     system_prompt,
     tool_specs,
 )
+
+pytestmark = pytest.mark.integration
 
 IMPORTED = {
     "NO_RAILS": NO_RAILS,

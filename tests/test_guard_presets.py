@@ -7,6 +7,8 @@ import pytest
 from kaavali.config import Settings
 from kaavali.core.guard.presets import PRESETS, build_rails
 
+pytestmark = pytest.mark.unit
+
 
 def _settings(tmp_path: Path, url: str | None, model: str | None) -> Settings:
     return Settings(

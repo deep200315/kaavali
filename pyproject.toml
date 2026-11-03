@@ -35,6 +35,7 @@ dev = [
     "ruff>=0.8",
     "mypy>=1.13",
     "types-PyYAML>=6.0",
+    "pytest-cov>=7.1.0",
 ]
 
 [build-system]
@@ -65,5 +66,12 @@ ignore_missing_imports = true
 
 [tool.pytest.ini_options]
 testpaths = ["tests"]
-addopts = "-q"
+addopts = "-q --strict-markers"
+markers = [
+    "unit: one function or class, no I/O beyond tmp files",
+    "integration: several components together (session, database, HTTP client with a fake transport)",
+    "e2e: the CLI or API end to end",
+    "live: real model calls; opt in with --live, never part of make test",
+    "gpu: needs an NVIDIA GPU",
+]
 filterwarnings = ["ignore:.*click.utils.get_.*_stream.*:DeprecationWarning"]

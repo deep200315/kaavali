@@ -10,6 +10,8 @@ from pathlib import Path
 
 import pytest
 
+pytestmark = pytest.mark.integration
+
 needs_garak = pytest.mark.skipif(
     importlib.util.find_spec("garak") is None, reason="garak is not installed"
 )

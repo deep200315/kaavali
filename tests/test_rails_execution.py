@@ -1,10 +1,13 @@
 """Execution rail: one tool call is checked against auth, ownership, beneficiaries and limits."""
 
+import pytest
 from pydantic import JsonValue
 
 from kaavali.core.guard.execution import ExecutionRail
 from kaavali.schemas.conversation import ToolCall
 from kaavali.schemas.guard import RailKind, ToolCallContext
+
+pytestmark = pytest.mark.unit
 
 RAIL = ExecutionRail()
 BENEFICIARY = "1234567890"

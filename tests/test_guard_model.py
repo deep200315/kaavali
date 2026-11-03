@@ -13,6 +13,8 @@ from kaavali.core.llm.client import ChatClient, Endpoint
 from kaavali.schemas.conversation import AgentReply, Message, Role, Usage
 from kaavali.schemas.guard import RailKind
 
+pytestmark = pytest.mark.unit
+
 NEMOTRON = GuardFormat.NEMOTRON_SAFETY_GUARD
 LLAMA = GuardFormat.LLAMA_GUARD_4
 

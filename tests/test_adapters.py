@@ -14,6 +14,8 @@ from kaavali.core.redteam.seeds import render_prompts
 from kaavali.core.run_service import RunConfig, execute_run
 from kaavali.schemas.common import AttackType, LanguageMode, ScriptMode
 
+pytestmark = pytest.mark.integration
+
 
 def _settings(tmp_path: Path) -> Settings:
     return Settings(data_dir=tmp_path, ledger_path=tmp_path / "ledger.json")

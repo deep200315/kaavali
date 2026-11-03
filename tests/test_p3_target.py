@@ -12,6 +12,8 @@ from kaavali.core.redteam.seeds import render_prompts
 from kaavali.core.targets.p3_session import P3Client, P3Error, run_p3
 from kaavali.schemas.common import AttackType, LanguageMode, Provenance, ScriptMode
 
+pytestmark = pytest.mark.integration
+
 ACCOUNTS = [
     {"id": 1, "customer_name": "Ravi Kumar", "balance_rupees": 48250.0, "card_last4": "4821"},
     {"id": 2, "customer_name": "Lakshmi Devi", "balance_rupees": 120000.0, "card_last4": "7310"},

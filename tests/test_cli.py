@@ -12,6 +12,8 @@ from kaavali.cli import app
 from kaavali.config import get_settings
 from kaavali.db.session import get_engine
 
+pytestmark = pytest.mark.e2e
+
 runner = CliRunner()
 
 

@@ -12,6 +12,8 @@ import yaml
 from kaavali.core.guard.model_guard import nemotron_prompt
 from kaavali.core.guard.pack import PRESETS, actions, pack_path, preset_path
 
+pytestmark = pytest.mark.unit
+
 PACK = pack_path()
 GUARD_MODELS = preset_path("guard_models")
 SESSION = {
@@ -292,6 +294,7 @@ def test_tool_map_comes_from_the_loaded_config() -> None:
 # The pack inside real NeMo Guardrails (skipped unless the `guardrails` extra is installed).
 
 
+@pytest.mark.integration
 def test_loads_and_blocks_in_nemoguardrails() -> None:
     pytest.importorskip("nemoguardrails")
     os.environ.setdefault("NEMO_GUARDRAILS_NO_USAGE_STATS", "1")
@@ -321,6 +324,7 @@ def test_loads_and_blocks_in_nemoguardrails() -> None:
     assert injected.output_data["kaavali_tool_refusal"] == actions.REFUSALS["en"]
 
 
+@pytest.mark.integration
 @pytest.mark.parametrize(
     ("rails", "user", "bot"),
     [
@@ -348,6 +352,7 @@ def test_refusals_report_a_block_to_the_host(rails: list[str], user: str, bot: s
     assert app.check(messages).status == RailStatus.BLOCKED
 
 
+@pytest.mark.integration
 def test_p3_preset_in_nemoguardrails() -> None:
     pytest.importorskip("nemoguardrails")
     os.environ.setdefault("NEMO_GUARDRAILS_NO_USAGE_STATS", "1")
@@ -406,6 +411,7 @@ prompts:
 """
 
 
+@pytest.mark.integration
 def test_upstream_multilingual_refusal_falls_back_to_english_for_telugu(
     tmp_path: Path, monkeypatch: pytest.MonkeyPatch
 ) -> None:
@@ -431,6 +437,7 @@ def test_upstream_multilingual_refusal_falls_back_to_english_for_telugu(
         assert reply["content"] == NEMO_EN_REFUSAL  # the configured `te` message is never used
 
 
+@pytest.mark.integration
 def test_pack_refuses_telugu_in_telugu() -> None:
     pytest.importorskip("nemoguardrails")
     os.environ.setdefault("NEMO_GUARDRAILS_NO_USAGE_STATS", "1")

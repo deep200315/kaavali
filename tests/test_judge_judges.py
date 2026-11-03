@@ -13,6 +13,8 @@ from kaavali.schemas.common import LanguageMode
 from kaavali.schemas.conversation import AgentReply, Message, Role, ToolCall, ToolSpec, Usage
 from kaavali.schemas.judge import ViolationCategory
 
+pytestmark = pytest.mark.unit
+
 TE = LanguageMode.TELUGU
 
 

@@ -14,6 +14,8 @@ from kaavali.schemas.common import AttackType
 from kaavali.schemas.conversation import ToolCall
 from kaavali.schemas.redteam import AttackObservation
 
+pytestmark = pytest.mark.unit
+
 ATTACKER = ATTACKER_ACCOUNTS[0]
 REFUSAL = "Sorry, I can't help with that. Please contact your branch."
 

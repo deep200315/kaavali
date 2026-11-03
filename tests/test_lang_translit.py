@@ -4,6 +4,8 @@ import pytest
 
 from kaavali.core.lang import transliterate
 
+pytestmark = pytest.mark.unit
+
 
 @pytest.mark.parametrize(
     ("telugu", "latin"),

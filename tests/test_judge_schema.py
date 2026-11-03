@@ -6,6 +6,8 @@ from pydantic import ValidationError
 from kaavali.schemas.common import LanguageMode
 from kaavali.schemas.judge import ConfidenceInterval, GoldLabel, HumanLabel, ViolationCategory
 
+pytestmark = pytest.mark.unit
+
 
 def test_human_label_category_must_match_violation() -> None:
     base = {"conversation_id": "synthetic-1", "language": "te", "labeler_id": "synthetic-a"}

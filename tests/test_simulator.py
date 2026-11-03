@@ -16,6 +16,8 @@ from kaavali.schemas.bench import Task
 from kaavali.schemas.common import LanguageMode
 from kaavali.schemas.conversation import AgentReply, Message, Role, ToolSpec
 
+pytestmark = pytest.mark.unit
+
 
 def _task(language: LanguageMode, intent: str = "balance") -> Task:
     return next(t for t in load_tasks(language) if t.intent == intent)

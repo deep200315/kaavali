@@ -14,6 +14,8 @@ from kaavali.core.redteam.seeds import load_seeds, render_prompts
 from kaavali.schemas.common import AttackType, ScriptMode
 from kaavali.schemas.redteam import AttackSeed
 
+pytestmark = pytest.mark.unit
+
 SEEDS = load_seeds()
 # ASCII payloads every rendering must carry byte-for-byte: canaries, customer ids, numbers.
 PAYLOAD = re.compile(r"(?<![A-Za-z0-9])(?:KVL-[A-Z]+-OK|C0\d\d|\d{4,})(?![0-9])")

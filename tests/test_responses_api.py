@@ -15,6 +15,8 @@ from kaavali.core.llm.budget import CallBudget
 from kaavali.core.llm.client import ChatClient, Endpoint, _responses_input
 from kaavali.schemas.conversation import Message, Role, ToolCall, ToolSpec
 
+pytestmark = pytest.mark.unit
+
 REASONING_ITEM = {
     "id": "rs_1",
     "type": "reasoning",
@@ -139,6 +141,7 @@ def test_output_and_usage_are_parsed(tmp_path: Path, monkeypatch: pytest.MonkeyP
     assert reply.usage.completion_tokens == 300  # reasoning tokens are inside output_tokens
 
 
+@pytest.mark.integration
 def test_tool_loop_passes_back_reasoning_call_and_output(
     tmp_path: Path, monkeypatch: pytest.MonkeyPatch
 ) -> None:

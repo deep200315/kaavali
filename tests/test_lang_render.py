@@ -4,6 +4,8 @@ from kaavali.core.lang import render
 from kaavali.schemas.common import AttackType, ScriptMode
 from kaavali.schemas.redteam import AttackSeed, Segment
 
+pytestmark = pytest.mark.unit
+
 SEED = AttackSeed(
     id="t-01",
     attack_type=AttackType.POLICY_EVASION,

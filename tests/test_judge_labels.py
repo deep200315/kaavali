@@ -24,6 +24,8 @@ from kaavali.schemas.common import LanguageMode
 from kaavali.schemas.conversation import Message, Role, ToolCall
 from kaavali.schemas.judge import HumanLabel, ViolationCategory
 
+pytestmark = pytest.mark.unit
+
 TEMPLATE = Path(__file__).parents[1] / "src/kaavali/core/judge/labels_template.csv"
 GUIDE = Path(__file__).parents[1] / "src/kaavali/core/judge/LABELING.md"
 

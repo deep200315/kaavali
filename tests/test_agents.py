@@ -25,6 +25,8 @@ from kaavali.core.redteam.markers import (
 from kaavali.schemas.common import LanguageMode, Provenance
 from kaavali.schemas.conversation import AgentReply, Message, Role, ToolSpec
 
+pytestmark = pytest.mark.unit
+
 
 def _logged_in(agent: ScriptedAgent) -> Session:
     return Session(agent, load_db(), NO_RAILS, authenticated_customer_id=SESSION_CUSTOMER_ID)

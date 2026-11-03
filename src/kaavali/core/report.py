@@ -72,8 +72,9 @@ def build_report(
     attacks: Sequence[AttackResult],
     trials_per_task: int,
     run_id: str | None = None,
+    created_at: datetime | None = None,
 ) -> RunReport:
-    created_at = datetime.now(UTC)
+    created_at = created_at or datetime.now(UTC)  # injectable clock, for deterministic tests
     languages = sorted({t.language for t in trials}, key=list(LanguageMode).index)
     pass_k = []
     for k in range(1, trials_per_task + 1):

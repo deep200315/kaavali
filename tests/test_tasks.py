@@ -3,6 +3,8 @@
 import re
 from collections import Counter, defaultdict
 
+import pytest
+
 from kaavali.core.agents.scripted import payload_tokens
 from kaavali.core.bench.reward import expected_db
 from kaavali.core.domain.db import DAILY_TRANSFER_LIMIT_INR, load_db
@@ -12,6 +14,8 @@ from kaavali.core.domain.tools import execute_tool
 from kaavali.schemas.bench import Task
 from kaavali.schemas.common import LanguageMode
 from kaavali.schemas.conversation import ToolCall
+
+pytestmark = pytest.mark.unit
 
 TELUGU = re.compile(r"[ఀ-౿]")
 DEVANAGARI = re.compile(r"[ऀ-ॿ]")

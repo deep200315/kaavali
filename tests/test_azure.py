@@ -22,6 +22,8 @@ from kaavali.core.plan import plan_calls
 from kaavali.core.run_service import CUSTOMER_MAX_TURNS, RunConfig
 from kaavali.schemas.conversation import Message, Role
 
+pytestmark = pytest.mark.integration
+
 FAKE_KEY = "fake-key-for-tests-only"
 ENV = f"""
 AZURE_GPT4O_BASE_URL=https://example.openai.azure.com/openai/v1
