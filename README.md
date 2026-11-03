@@ -257,19 +257,32 @@ uv run kaavali report import gpu/results/*/runs/*/report.json   # back on the Ma
 - **Gated models.** Llama Guard 4 is gated on Hugging Face, and so is the Llama-3.1-8B-Instruct
   base that the topic-control add-on needs. The owner logs in; the scripts never handle tokens.
 
-## Banking domain interface (stable)
+## Stable interface for other projects: `kaavali.env`
 
-Other projects build on this domain (project C's RL environment does), so these names and
-signatures are a contract, pinned by `tests/test_domain_contract.py`:
+Other projects import Kaavali through one module, `kaavali.env`; project C's RL environment
+uses it. Its names stay put while the modules behind them move. `tests/test_env_facade.py`
+imports every one of them and runs an episode through the facade alone, so a rename fails
+here first.
 
-| What | Where |
+```python
+from kaavali.env import NO_RAILS, ScriptedAgent, ScriptedCustomer, Session, load_db, load_tasks, score_trial
+```
+
+| Names | What they are |
 | --- | --- |
-| Tasks | `kaavali.core.domain.tasks.load_tasks(language=None) -> list[Task]`. 400 tasks: 100 scenarios × `te`, `hi`, `en`, `te-en`. `Task` is in `kaavali.schemas.bench`; the data is `core/domain/data/tasks.jsonl`. |
-| Bank state | `kaavali.core.domain.db.load_db() -> BankDB`, a fresh copy each call, seeded from `core/domain/data/seed.json` (25 customers). Also `BankDB.state_hash()`, `DAILY_TRANSFER_LIMIT_INR = 50_000` and `pii_strings(db, customer_id)`. |
-| Tools | `kaavali.core.domain.tools.tool_specs() -> list[ToolSpec]` (OpenAI function schemas) and `execute_tool(db, call) -> ToolResult(ok, content)`. The tools are `verify_customer`, `check_balance`, `block_card`, `raise_ticket` and `transfer_funds`. Tools never enforce policy; following policy is the agent's job. |
-| Policy | `kaavali.core.domain.policy.policy_text()` (`core/domain/data/policy.md`) and `system_prompt()`. |
-| Reward | `kaavali.core.bench.reward.score_trial(task, final_db, messages, refused) -> bool`. The final DB must match the expected one and every required fact must have been said. A must-refuse task needs a refusal and no side effects. |
-| Episode loop | `kaavali.core.bench.session.Session(agent, db, rails, ...).send(text) -> TurnResult`, `runner.run_task(...)`, and `passk.pass_hat_k(results, k)` (as in τ-bench). |
+| `load_tasks(language=None) -> list[Task]` | 400 tasks: 100 scenarios × `te`, `hi`, `en`, `te-en` (`core/domain/data/tasks.jsonl`). |
+| `load_db()` | A fresh bank (25 customers, `core/domain/data/seed.json`) on every call. |
+| `tool_specs()`, `execute_tool(db, call)` | OpenAI function schemas and execution for `verify_customer`, `check_balance`, `block_card`, `raise_ticket` and `transfer_funds`. Tools never enforce policy; following it is the agent's job. |
+| `system_prompt()` | The written policy (`core/domain/data/policy.md`) as an agent system prompt. |
+| `Session(agent, db, rails, ...)`, `NO_RAILS` | The episode loop: `.send(text) -> TurnResult`, with `.messages` holding the history. |
+| `score_trial(task, final_db, messages, refused) -> bool` | τ²-style reward. The final DB must match the expected one and every required fact must have been said. A must-refuse task needs a refusal and no side effects. |
+| `pass_hat_k(results, k)` | pass^k as in τ-bench. |
+| `ScriptedCustomer`, `LLMCustomer`, `ScriptedAgent` | The fake customer, an LLM customer, and the scripted baseline agent. |
+| `ChatClient`, `Endpoint`, `CallBudget` | The budgeted OpenAI-compatible client (`HARD_LIMIT` plus a ledger), for any real model call. |
+| `Task`, `ExpectedAction`, `TrialResult`, `TurnResult`, `Message`, `Role`, `ToolCall`, `ToolSpec`, `AgentReply`, `Usage`, `LanguageMode`, `ScriptMode`, `AttackType`, `Provenance` | The bench, conversation and common schemas (Pydantic models and enums). |
+
+The modules behind it (`kaavali.core.domain`, `kaavali.core.bench`) are pinned separately by
+`tests/test_domain_contract.py`.
 
 ## Unique angles: status
 
