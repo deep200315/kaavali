@@ -22,8 +22,9 @@ test-live:
 coverage:
 	uv run pytest --cov=kaavali.core --cov-report=term-missing:skip-covered --cov-fail-under=80
 
+SECRET_ENV ?= ../.env.azure
 secret-scan:
-	uv run python -m kaavali.core.secret_scan
+	uv run python -m kaavali.core.secret_scan --env-file $(SECRET_ENV)
 
 # Experiment records (ENGINEERING.md §11) are validated with runlog once it is adopted.
 validate:
