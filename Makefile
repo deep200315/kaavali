@@ -15,7 +15,7 @@ test:
 	uv run pytest
 
 run:
-	uv run uvicorn kaavali.main:app --reload --port 8004
+	uv run kaavali serve
 
 web:
 	cd web && npm run dev

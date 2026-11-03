@@ -14,6 +14,10 @@ class Settings(BaseSettings):
     )
 
     database_url: str = "sqlite:///./kaavali.db"
+    # Fixed local ports so all five portfolio projects can run at once (P4 = 8004 / 5104).
+    api_host: str = "127.0.0.1"
+    api_port: Annotated[int, Field(gt=0, lt=65536)] = 8004
+    web_port: Annotated[int, Field(gt=0, lt=65536)] = 5104
     data_dir: Path = Path(".kaavali")
     # Real model calls allowed in total, across restarts. 0 means fakes only.
     hard_limit: Annotated[int, Field(ge=0)] = 0
