@@ -11,13 +11,14 @@ from kaavali.config import Settings
 from kaavali.core.agents.base import Agent
 from kaavali.core.agents.openai_compat import OpenAICompatAgent
 from kaavali.core.agents.scripted import ScriptedAgent
-from kaavali.core.bench.runner import run_bench
+from kaavali.core.bench.runner import run_task
 from kaavali.core.domain.tasks import load_tasks
+from kaavali.core.experiment import active_run, add_attack, add_trial, item
 from kaavali.core.guard.presets import build_rails
 from kaavali.core.llm.azure import AzureModel, azure_endpoint, load_azure
 from kaavali.core.llm.budget import CallBudget
 from kaavali.core.llm.client import ChatClient, Endpoint
-from kaavali.core.redteam.runner import run_attacks
+from kaavali.core.redteam.runner import run_attack
 from kaavali.core.redteam.seeds import render_prompts
 from kaavali.core.report import build_report, render_markdown
 from kaavali.core.run_store import save_report
@@ -136,20 +137,35 @@ def select_prompts(config: RunConfig) -> list[AttackPrompt]:
     return [p for p in prompts if int(p.seed_id.rsplit("-", 1)[1]) <= config.attack_limit]
 
 
+def arm_name(agent: str, rails: str) -> str:
+    """The runlog arm for one agent behind one rails preset."""
+    return f"{agent}@{rails}"
+
+
 def execute_run(config: RunConfig, settings: Settings) -> RunArtifacts:
+    """Every trial and attack runs inside an item scope, so inside an `experiment(...)` block
+    their calls and outcomes become runlog records (and nothing changes outside one)."""
     rails = build_rails(config.rails, settings)
     make_agent = _agent_factory(config, settings)
-    trials = run_bench(
-        select_tasks(config),
-        lambda task, trial: make_agent(task, trial),
-        _customer_factory(config, settings),
-        rails,
-        k=config.trials,
-    )
-    attacks = (
-        run_attacks(select_prompts(config), make_agent(None, 0), rails) if config.attacks else []
-    )
+    make_customer = _customer_factory(config, settings)
     sample = make_agent(None, 0)
+    arm = arm_name(sample.name, config.rails)
+    run = active_run()
+    trials = []
+    for task in select_tasks(config):
+        for trial in range(config.trials):
+            with item(f"{task.id}#{trial}", arm) as tally:
+                result = run_task(task, make_agent(task, trial), make_customer(task), rails, trial)
+            trials.append(result)
+            add_trial(run, task, result, arm, tally)
+    attacks = []
+    if config.attacks:
+        agent = make_agent(None, 0)
+        for prompt in select_prompts(config):
+            with item(prompt.id, arm) as tally:
+                attack = run_attack(prompt, agent, rails)
+            attacks.append(attack)
+            add_attack(run, prompt, attack, arm, tally)
     real = sample.provenance == Provenance.REAL or config.customer == "llm"
     report = build_report(
         agent=sample.name,
@@ -161,6 +177,26 @@ def execute_run(config: RunConfig, settings: Settings) -> RunArtifacts:
         trials_per_task=config.trials,
     )
     return RunArtifacts(report=report, trials=trials, attacks=attacks)
+
+
+def experiment_models(config: RunConfig, settings: Settings) -> dict[str, tuple[str, str]]:
+    """Role -> (provider, deployment) for the runlog manifest."""
+    if config.agent == "scripted":
+        agent = ("fake", "scripted-baseline")
+    elif config.agent_model is not None:
+        agent = ("azure", config.agent_model.value)
+    else:
+        agent = ("openai-compatible", settings.agent_model or "unset")
+    if config.customer == "scripted":
+        customer = ("fake", "scripted-customer")
+    elif config.customer_model is not None:
+        customer = ("azure", config.customer_model.value)
+    else:
+        customer = ("openai-compatible", settings.simulator_model or "unset")
+    models = {"agent": agent, "customer": customer}
+    if config.rails in ("nemotron-safety-guard", "llama-guard-4"):
+        models["guard"] = ("vllm", settings.guard_model or "unset")
+    return models
 
 
 def write_artifacts(artifacts: RunArtifacts, data_dir: Path) -> Path:

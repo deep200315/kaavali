@@ -22,6 +22,8 @@ guardrails = ["nemoguardrails>=0.24"]
 garak = ["garak==0.17.1"]
 evaluator = ["nemo-evaluator>=0.3"]
 helix = ["nemo-helix-plugin>=0.8"]
+# Experiment records (ENGINEERING.md §11); kaavali runs without it and writes no records.
+runlog = ["runlog"]
 
 [project.scripts]
 kaavali = "kaavali.cli:app"
@@ -29,8 +31,12 @@ kaavali = "kaavali.cli:app"
 [project.entry-points."nemo.jobs"]
 "kaavali.run" = "kaavali.core.adapters.helix_job:KaavaliRunJob"
 
+[tool.uv.sources]
+runlog = { path = "../00-runlog", editable = true }
+
 [dependency-groups]
 dev = [
+    "runlog",
     "pytest>=8.3",
     "ruff>=0.8",
     "mypy>=1.13",

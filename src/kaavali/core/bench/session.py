@@ -9,16 +9,30 @@ with the canned refusal). History is kept across turns.
 """
 
 import time
+from contextlib import nullcontext
+from typing import Any
 
 from kaavali.core.agents.base import Agent
 from kaavali.core.domain.db import BankDB
 from kaavali.core.domain.language import detect_language, is_refusal, refusal_message
 from kaavali.core.domain.policy import session_context
 from kaavali.core.domain.tools import execute_tool, tool_context, tool_specs
+from kaavali.core.experiment import record_call
 from kaavali.core.guard.base import RailSet
 from kaavali.schemas.bench import TurnResult
-from kaavali.schemas.conversation import Message, Role, ToolCall
+from kaavali.schemas.common import Provenance
+from kaavali.schemas.conversation import AgentReply, Message, Role, ToolCall
 from kaavali.schemas.guard import RailVerdict
+
+
+def _fake_call_scope(agent: Agent) -> Any:
+    """Fake agents are recorded here; a real agent's call is recorded by its ChatClient."""
+    if agent.provenance is not Provenance.FAKE:
+        return nullcontext()
+    return record_call(
+        role="agent", provider="fake", deployment=agent.name, api="other", real=False
+    )
+
 
 # Agent calls allowed per customer message (tool rounds plus the final reply).
 DEFAULT_MAX_AGENT_STEPS = 6
@@ -50,6 +64,10 @@ class Session:
     def _refusal(self) -> str:
         return refusal_message(detect_language(" ".join(self.user_texts())))
 
+    def _respond(self) -> AgentReply:
+        with _fake_call_scope(self.agent):
+            return self.agent.respond(list(self.messages), self.tools)
+
     def send(self, user_text: str) -> TurnResult:
         """Run one customer message through rails, agent and tools.
 
@@ -74,7 +92,7 @@ class Session:
         reply = ""
         for _ in range(self.max_agent_steps):
             start = time.perf_counter()
-            answer = self.agent.respond(list(self.messages), self.tools)
+            answer = self._respond()
             latency_ms += (time.perf_counter() - start) * 1000
             cost_usd += answer.usage.cost_usd
             message = answer.message.model_copy(update={"role": Role.ASSISTANT})

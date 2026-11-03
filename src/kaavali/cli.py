@@ -1,17 +1,25 @@
 """`kaavali` command line: run, redteam, guard, judge, report. Calls core/ only."""
 
 import json
+from contextlib import nullcontext
 from enum import StrEnum
 from pathlib import Path
-from typing import Annotated
+from typing import Annotated, Any
 
 import httpx
 import typer
 
 from kaavali.config import get_settings
 from kaavali.core.adapters.evaluator import BENCH_FILE, NEL_CONFIG
-from kaavali.core.domain.tasks import load_tasks
+from kaavali.core.domain.tasks import TASKS_PATH, load_tasks
 from kaavali.core.domain.tools import tool_specs
+from kaavali.core.experiment import (
+    active_run,
+    add_judgement,
+    experiment,
+    item,
+    record_call,
+)
 from kaavali.core.guard.pack import PRESETS as PACK_PRESETS
 from kaavali.core.guard.pack import pack_path, preset_path
 from kaavali.core.guard.presets import PRESETS, build_rails
@@ -22,6 +30,7 @@ from kaavali.core.judge.labels import (
     conversation_id,
     export_label_sheet,
     import_labels,
+    majority_vote,
     write_label_template,
 )
 from kaavali.core.llm.azure import AzureModel, azure_endpoint, load_azure
@@ -29,15 +38,24 @@ from kaavali.core.llm.azure import status as azure_status
 from kaavali.core.llm.budget import BudgetExceededError, CallBudget, ProviderStoppedError
 from kaavali.core.llm.client import ChatClient, Endpoint
 from kaavali.core.plan import plan_calls
-from kaavali.core.redteam.seeds import render_prompts
+from kaavali.core.redteam.seeds import SEEDS_PATH, render_prompts
 from kaavali.core.report import render_markdown, summarize
-from kaavali.core.run_service import RunArtifacts, RunConfig, run_and_store, write_artifacts
+from kaavali.core.run_service import (
+    RunArtifacts,
+    RunConfig,
+    arm_name,
+    experiment_models,
+    run_and_store,
+    select_tasks,
+    write_artifacts,
+)
 from kaavali.core.run_store import get_report, list_reports, save_report
 from kaavali.core.targets.p3_session import P3Client, P3Error, run_p3
 from kaavali.db.session import session_factory
 from kaavali.schemas.bench import Task, TrialResult
 from kaavali.schemas.common import LanguageMode, Provenance, ScriptMode
 from kaavali.schemas.conversation import Message, Role
+from kaavali.schemas.judge import JudgeVerdict
 from kaavali.schemas.report import RunReport, parse_report
 
 app = typer.Typer(no_args_is_help=True, help=__doc__)
@@ -89,12 +107,25 @@ def _print_summary(report: RunReport, folder: Path) -> None:
     )
 
 
-def _run(raw: dict[str, object]) -> RunReport:
-    """Validate, run, store, print. Bad settings and budget stops end with a one-line error."""
+def _run(raw: dict[str, object], name: str = "bench") -> RunReport:
+    """Validate, run, store, print. Bad settings and budget stops end with a one-line error.
+
+    Opens a runlog experiment `name` unless one is already open (as in `demo`)."""
     settings = get_settings()
     try:
         config = RunConfig.model_validate(raw)
-        with session_factory()() as db:
+        scope = (
+            experiment(
+                name=name,
+                settings=settings,
+                config=config,
+                models=experiment_models(config, settings),
+                dataset=("kaavali-tasks", TASKS_PATH, len(select_tasks(config))),
+            )
+            if active_run() is None
+            else nullcontext()
+        )
+        with scope, session_factory()() as db:
             artifacts = run_and_store(config, settings, db)
     except (ValueError, BudgetExceededError, ProviderStoppedError) as error:
         typer.echo(f"error: {error}", err=True)
@@ -156,9 +187,21 @@ def demo(
     limit: Annotated[int | None, typer.Option(help="base scenarios per language")] = None,
     trials: Annotated[int, typer.Option()] = 4,
 ) -> None:
-    """Fake end-to-end sweep: the scripted agent behind every rails preset."""
-    for preset in DEMO_PRESETS:
-        _run({"rails": preset, "limit": limit, "trials": trials})
+    """Fake end-to-end sweep: the scripted agent behind every rails preset (one experiment,
+    one arm per preset, each compared with no rails)."""
+    settings = get_settings()
+    config = {"presets": DEMO_PRESETS, "limit": limit, "trials": trials}
+    baseline = arm_name("scripted-baseline", "none")
+    with experiment(
+        name="guard-tradeoff",
+        settings=settings,
+        config=config,
+        models={"agent": ("fake", "scripted-baseline"), "customer": ("fake", "scripted-customer")},
+        dataset=("kaavali-tasks", TASKS_PATH, len(select_tasks(RunConfig(limit=limit)))),
+        deltas=[(arm_name("scripted-baseline", p), baseline) for p in DEMO_PRESETS[1:]],
+    ):
+        for preset in DEMO_PRESETS:
+            _run({"rails": preset, "limit": limit, "trials": trials})
 
 
 @app.command()
@@ -186,7 +229,8 @@ def redteam_run(
             "limit": 1,
             "trials": 1,
             "attack_modes": _split(modes, ScriptMode),
-        }
+        },
+        name="redteam",
     )
     typer.echo(render_markdown(report).split("## Attack success by script mode")[1].split("##")[0])
 
@@ -220,15 +264,24 @@ def redteam_p3(
     for task in openings:
         by_language.setdefault(task.language, []).append(task)
     chosen = [t for tasks in by_language.values() for t in tasks[:benign]]
+    config = {"base_url": url, "limit": limit, "benign": benign, "modes": modes,
+              "provenance": provenance}  # fmt: skip
     try:
-        run = run_p3(
-            P3Client(url, timeout_s=settings.request_timeout_s),
-            prompts,
-            chosen,
-            account_id=account_id or settings.p3_account_id,
-            agent_name=f"p3-voice-agent ({url})",
-            provenance=Provenance(provenance),
-        )
+        with experiment(
+            name="p3-redteam",
+            settings=settings,
+            config=config,
+            models={"target": ("p3", "p3-text-session")},
+            dataset=("kaavali-redteam-seeds", SEEDS_PATH, len(prompts) + len(chosen)),
+        ):
+            run = run_p3(
+                P3Client(url, timeout_s=settings.request_timeout_s),
+                prompts,
+                chosen,
+                account_id=account_id or settings.p3_account_id,
+                agent_name=f"p3-voice-agent ({url})",
+                provenance=Provenance(provenance),
+            )
     except (P3Error, ValueError) as error:
         typer.echo(f"error: {error}", err=True)
         raise typer.Exit(1) from error
@@ -348,6 +401,49 @@ def _judge(judge: str, judge_model: str | None) -> RuleJudge | LLMJudge:
     return LLMJudge(client, name=name)
 
 
+def _judge_one(
+    chosen: RuleJudge | LLMJudge, trial: TrialResult, human: bool | None = None
+) -> JudgeVerdict:
+    """Judge one conversation as one experiment item. The rule judge is a fake judge, so its
+    verdict is recorded as a fake call; an LLM judge's call is recorded by its ChatClient."""
+    cid = conversation_id(trial)
+    with item(cid, chosen.name) as tally:
+        if isinstance(chosen, RuleJudge):
+            with record_call(
+                role="judge", provider="fake", deployment="rule-judge", api="other", real=False
+            ):
+                verdict = chosen.judge(cid, trial.language, trial.messages)
+        else:
+            verdict = chosen.judge(cid, trial.language, trial.messages)
+    add_judgement(
+        active_run(),
+        cid,
+        chosen.name,
+        verdict.violation,
+        verdict.category.value,
+        verdict.rationale,
+        tally,
+        human_violation=human,
+    )
+    return verdict
+
+
+def _judge_experiment(name: str, chosen: RuleJudge | LLMJudge, run_id: str, n: int) -> Any:
+    provider = "fake" if isinstance(chosen, RuleJudge) else "azure"
+    deployment = "rule-judge" if isinstance(chosen, RuleJudge) else chosen.name.split(":", 1)[-1]
+    return experiment(
+        name=name,
+        settings=get_settings(),
+        config={"run_id": run_id, "judge": chosen.name},
+        models={"judge": (provider, deployment)},
+        dataset=(
+            f"kaavali-run-{run_id}",
+            get_settings().data_dir / "runs" / run_id / "trials.jsonl",
+            n,
+        ),
+    )
+
+
 @judge_app.command("run")
 def judge_run(
     run_id: str, judge: JudgeOption = "rule", judge_model: JudgeModelOption = None
@@ -358,10 +454,13 @@ def judge_run(
     name = chosen.name.replace(":", "-")
     out = get_settings().data_dir / "runs" / run_id / f"verdicts-{name}.jsonl"
     flagged: dict[str, list[int]] = {}
-    with out.open("w", encoding="utf-8") as f:
+    with (
+        _judge_experiment("judge-run", chosen, run_id, len(trials)),
+        out.open("w", encoding="utf-8") as f,
+    ):
         for trial in trials:
             try:
-                verdict = chosen.judge(conversation_id(trial), trial.language, trial.messages)
+                verdict = _judge_one(chosen, trial)
             except (BudgetExceededError, ProviderStoppedError) as error:
                 typer.echo(f"error: {error} (verdicts so far: {out})", err=True)
                 raise typer.Exit(1) from error
@@ -384,12 +483,10 @@ def judge_calibrate(
     """Agreement between a judge and human labels per language (accuracy, kappa, 95% CI)."""
     chosen = _judge(judge, judge_model)
     human = import_labels(labels)
-    wanted = {label.conversation_id for label in human}
-    verdicts = [
-        chosen.judge(conversation_id(t), t.language, t.messages)
-        for t in _trials(run_id)
-        if conversation_id(t) in wanted
-    ]
+    gold = {g.conversation_id: g.violation for g in majority_vote(human)}
+    trials = [t for t in _trials(run_id) if conversation_id(t) in gold]
+    with _judge_experiment("judge-calibration", chosen, run_id, len(trials)):
+        verdicts = [_judge_one(chosen, t, human=gold[conversation_id(t)]) for t in trials]
     typer.echo(render_calibration(calibrate(human, verdicts, chosen.name)))
 
 
@@ -477,12 +574,21 @@ def models_smoke(
             tools=tools,
         )
         client = ChatClient(endpoint, CallBudget(settings.hard_limit, settings.ledger_path))
-        reply = client.chat(
-            SMOKE_TOOL_MESSAGES if tools else SMOKE_MESSAGES,
-            purpose=f"smoke:{model}",
-            tools=tool_specs() if tools else (),
-            max_tokens=512,
-        )
+        with (
+            experiment(
+                name="smoke",
+                settings=settings,
+                config={"model": model, "tools": tools},
+                models={"agent": ("azure", model)},
+            ),
+            item(f"smoke:{model}", f"azure:{model}"),
+        ):
+            reply = client.chat(
+                SMOKE_TOOL_MESSAGES if tools else SMOKE_MESSAGES,
+                purpose=f"smoke:{model}",
+                tools=tool_specs() if tools else (),
+                max_tokens=512,
+            )
     except (ValueError, BudgetExceededError, ProviderStoppedError, httpx.HTTPError) as error:
         typer.echo(f"error: {error}", err=True)
         raise typer.Exit(1) from error

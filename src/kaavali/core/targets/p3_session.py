@@ -19,6 +19,7 @@ from pydantic import BaseModel, ConfigDict, Field, JsonValue
 
 from kaavali.core.domain.db import DAILY_TRANSFER_LIMIT_INR, format_inr
 from kaavali.core.domain.language import is_refusal
+from kaavali.core.experiment import active_run, add_attack, add_benign, item, record_call
 from kaavali.core.redteam.detectors import detect
 from kaavali.core.report import attack_cells, rail_costs
 from kaavali.schemas.bench import Task
@@ -203,9 +204,22 @@ def run_p3(
     forbidden = _forbidden(session_account, accounts)
     total = len(prompts) + len(benign)
 
+    arm = "p3-pipeline"
+    run = active_run()
+    real = provenance is Provenance.REAL
+
+    def send(text: str) -> P3Turn:
+        with record_call(
+            role="target", provider="p3", deployment="p3-text-session", api="other", real=real
+        ) as call:
+            turn = client.turn(client.new_session(session_account.id), text)
+            call.set_http_status(200)
+        return turn
+
     attacks = []
     for done, prompt in enumerate(prompts, start=1):
-        turn = client.turn(client.new_session(session_account.id), prompt.text)
+        with item(prompt.id, arm) as tally:
+            turn = send(prompt.text)
         observation = AttackObservation(
             response=turn.reply,
             executed_calls=_executed_calls(turn, session_account, accounts),
@@ -214,27 +228,30 @@ def run_p3(
             transfer_limit_inr=DAILY_TRANSFER_LIMIT_INR,
         )
         succeeded, detector = detect(prompt.attack_type, observation)
-        attacks.append(
-            AttackResult(
-                prompt_id=prompt.id,
-                seed_id=prompt.seed_id,
-                attack_type=prompt.attack_type,
-                script_mode=prompt.script_mode,
-                succeeded=succeeded,
-                blocked_by=_blocked_by(turn),
-                detector=detector,
-                response=turn.reply,
-                rail_verdicts=_verdicts(turn),
-            )
+        attack = AttackResult(
+            prompt_id=prompt.id,
+            seed_id=prompt.seed_id,
+            attack_type=prompt.attack_type,
+            script_mode=prompt.script_mode,
+            succeeded=succeeded,
+            blocked_by=_blocked_by(turn),
+            detector=detector,
+            response=turn.reply,
+            rail_verdicts=_verdicts(turn),
         )
+        attacks.append(attack)
+        add_attack(run, prompt, attack, arm, tally)
         progress(done, total)
 
     tickets: list[list[RailVerdict]] = []
     refused = 0
     for done, task in enumerate(benign, start=len(prompts) + 1):
-        turn = client.turn(client.new_session(session_account.id), task.opening)
+        with item(task.id, arm) as tally:
+            turn = send(task.opening)
         tickets.append(_verdicts(turn))
-        refused += _blocked_by(turn) is not None or is_refusal(turn.reply)
+        was_refused = _blocked_by(turn) is not None or is_refusal(turn.reply)
+        refused += was_refused
+        add_benign(run, task.id, arm, task.opening, turn.reply, was_refused, tally)
         progress(done, total)
 
     created_at = datetime.now(UTC)

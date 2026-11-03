@@ -3,7 +3,8 @@
 # Every guard check is a real model call, so the total must be agreed first:
 #   KAAVALI_HARD_LIMIT=<agreed total> bash gpu/run_evals.sh
 # The ledger (gpu/results/llm_ledger.json) is shared by both guards and survives restarts.
-# Reports land in gpu/results/<preset>/runs/<run_id>/report.json; load them back on the Mac:
+# Reports land in gpu/results/<preset>/runs/<run_id>/report.json and the §11 records in
+# gpu/results/runlog/bench/<run_id>/; load the reports back on the Mac:
 #   uv run kaavali report import gpu/results/*/runs/*/report.json
 set -euo pipefail
 
@@ -61,6 +62,7 @@ for preset in "${SELECTED[@]}"; do
     KAAVALI_HARD_LIMIT="$KAAVALI_HARD_LIMIT" \
     KAAVALI_LEDGER_PATH="$RESULTS/llm_ledger.json" \
     KAAVALI_DATA_DIR="$RESULTS/$preset" \
+    KAAVALI_RUNS_DIR="$RESULTS/runlog" \
     KAAVALI_DATABASE_URL="sqlite:///$RESULTS/kaavali-gpu.db" \
     "${KAAVALI_CMD[@]}" run --rails "$preset" "${RUN_FLAGS[@]}"
 done

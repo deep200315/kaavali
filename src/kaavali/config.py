@@ -19,6 +19,8 @@ class Settings(BaseSettings):
     api_port: Annotated[int, Field(gt=0, lt=65536)] = 8004
     web_port: Annotated[int, Field(gt=0, lt=65536)] = 5104
     data_dir: Path = Path(".kaavali")
+    # Experiment records (ENGINEERING.md §11), when runlog is installed; git-ignored.
+    runs_dir: Path = Path("runs")
     # Real model calls allowed in total, across restarts. 0 means fakes only.
     hard_limit: Annotated[int, Field(ge=0)] = 0
     ledger_path: Path = Path(".kaavali/llm_ledger.json")

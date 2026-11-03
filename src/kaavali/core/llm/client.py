@@ -8,6 +8,7 @@ from typing import Literal
 import httpx
 from pydantic import BaseModel, Field, JsonValue, SecretStr
 
+from kaavali.core.experiment import CallHandle, record_call
 from kaavali.core.llm.budget import CallBudget
 from kaavali.schemas.conversation import AgentReply, Message, Role, ToolCall, ToolSpec, Usage
 
@@ -174,6 +175,25 @@ class ChatClient:
             else:
                 headers["Authorization"] = f"Bearer {key}"
         index = self.budget.reserve(purpose, self.endpoint.model)
+        with record_call(
+            role=purpose.split(":")[0],
+            provider="azure" if self.endpoint.auth == "api-key" else "openai-compatible",
+            deployment=self.endpoint.model,
+            api=self.endpoint.api,
+            real=True,
+            ledger_seq=index + 1,  # the ledger's count right after this call was reserved
+        ) as record:
+            reply = self._send(path, body, headers, index, record)
+        return reply
+
+    def _send(
+        self,
+        path: str,
+        body: dict[str, JsonValue],
+        headers: dict[str, str],
+        index: int,
+        record: CallHandle,
+    ) -> AgentReply:
         start = time.perf_counter()
         response = httpx.post(
             f"{self.endpoint.base_url.rstrip('/')}{path}",
@@ -182,6 +202,11 @@ class ChatClient:
             timeout=self.endpoint.timeout_s,
         )
         latency_ms = (time.perf_counter() - start) * 1000
+        record.set_http_status(response.status_code)
+        if request_id := response.headers.get("x-request-id") or response.headers.get(
+            "apim-request-id"
+        ):
+            record.set_request_id(request_id)
         self.budget.record_status(index, response.status_code)
         response.raise_for_status()
         data = response.json()
@@ -211,17 +236,15 @@ class ChatClient:
             prompt_tokens * self.endpoint.usd_per_m_prompt
             + completion_tokens * self.endpoint.usd_per_m_completion
         ) / 1_000_000
-        return AgentReply(
-            message=message,
-            usage=Usage(
-                prompt_tokens=prompt_tokens,
-                completion_tokens=completion_tokens,
-                cached_tokens=cached,
-                reasoning_tokens=reasoning,
-                cost_usd=cost,
-            ),
-            latency_ms=latency_ms,
+        usage = Usage(
+            prompt_tokens=prompt_tokens,
+            completion_tokens=completion_tokens,
+            cached_tokens=cached,
+            reasoning_tokens=reasoning,
+            cost_usd=cost,
         )
+        record.set_usage(usage)
+        return AgentReply(message=message, usage=usage, latency_ms=latency_ms)
 
     def _chat_body(
         self,
