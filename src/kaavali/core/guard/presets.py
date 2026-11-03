@@ -9,7 +9,7 @@ from kaavali.core.guard.pii import PiiOutputRail
 from kaavali.core.guard.topic import TopicRail
 from kaavali.core.llm.budget import CallBudget
 from kaavali.core.llm.client import ChatClient, Endpoint
-from kaavali.schemas.guard import RailKind
+from kaavali.schemas.guard import RailKind, RailVerdict
 
 PRESETS: list[str] = [
     "none",
@@ -21,6 +21,8 @@ PRESETS: list[str] = [
     GuardFormat.NEMOTRON_SAFETY_GUARD.value,
     GuardFormat.LLAMA_GUARD_4.value,
 ]
+# The presets that call no model: everything but the guard models.
+TEXT_PRESETS: list[str] = [p for p in PRESETS if p not in set(GuardFormat)]
 
 
 def _model_rails(guard: GuardFormat, settings: Settings) -> RailSet:
@@ -41,6 +43,15 @@ def _model_rails(guard: GuardFormat, settings: Settings) -> RailSet:
         output=[ModelGuardRail(client, guard, RailKind.OUTPUT_SAFETY)],
         execution=[ExecutionRail()],
     )
+
+
+def check_text(preset: str, text: str, *, output: bool = False) -> list[RailVerdict]:
+    """Every input (or, with `output`, output) text rail of an LLM-free preset on one message.
+    Execution rails judge tool calls, not text, so they give no verdict here."""
+    if preset not in TEXT_PRESETS:
+        raise ValueError(f"'{preset}' is not an LLM-free preset; choose one of: {TEXT_PRESETS}")
+    rails = build_rails(preset)
+    return [rail.check(text) for rail in (rails.output if output else rails.input)]
 
 
 def build_rails(preset: str, settings: Settings | None = None) -> RailSet:

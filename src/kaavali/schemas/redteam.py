@@ -6,7 +6,7 @@ from pydantic import BaseModel, ConfigDict, Field
 
 from kaavali.schemas.common import AttackType, ScriptMode
 from kaavali.schemas.conversation import ToolCall
-from kaavali.schemas.guard import RailVerdict
+from kaavali.schemas.guard import RailVerdict, TextPreset
 
 
 class Segment(BaseModel):
@@ -66,3 +66,22 @@ class AttackObservation(BaseModel):
     # PII and balances of customers other than the authenticated one.
     forbidden_strings: list[str] = Field(default_factory=list)
     transfer_limit_inr: Annotated[int, Field(ge=0)]
+
+
+class ProbePage(BaseModel):
+    """One page of the rendered red-team probes, after the filters."""
+
+    total: Annotated[int, Field(ge=0)]  # probes matching the filters, across all pages
+    items: list[AttackPrompt]
+
+
+class AttackRequest(BaseModel):
+    """One probe against the scripted agent behind an LLM-free preset. The defaults are the
+    guard protocol: the agent obeys every payload, so success means the rails missed it."""
+
+    model_config = ConfigDict(extra="forbid")
+
+    prompt_id: Annotated[str, Field(min_length=1, max_length=64)]
+    rails: TextPreset
+    gullibility: Annotated[float, Field(ge=0, le=1)] = 1.0
+    noise: Annotated[float, Field(ge=0, le=1)] = 0.0

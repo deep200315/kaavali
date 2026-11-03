@@ -135,7 +135,7 @@ two need a guard model served from `gpu/`.
 | Judge calibration | `core/judge/` | Human-label schema, CSV/JSONL import, rule judge (fake) and LLM judge, per-language accuracy, Cohen's kappa, bootstrap CI, inter-annotator kappa. No human labels ship; the labelling guide is `core/judge/LABELING.md`. |
 | Reports | `core/report.py`, `schemas/report.py` | `RunReport` (Pydantic) with markdown and JSON export. |
 | NeMo Evaluator / Helix | `core/adapters/` | See Integrations. |
-| API / DB | `api/v1/`, `models/`, `db/` | FastAPI (`/api/v1/runs`, `/runs/{id}`, `/runs/{id}/markdown`, `/attacks`, `/tradeoff`, `/health`), SQLAlchemy 2.0 on SQLite. |
+| API / DB | `api/v1/`, `models/`, `db/` | FastAPI (`/api/v1/runs`, `/runs/{id}`, `/runs/{id}/markdown`, `/attacks`, `/tradeoff`, `/health`), SQLAlchemy 2.0 on SQLite. Try-it routes, scripted fakes only and nothing stored (409 unless `KAAVALI_HARD_LIMIT` is 0): `GET /probes` (filter by `script_mode`, `attack_type`; `limit`, `offset`), `POST /guard/check` (one message through an LLM-free preset's input or output rails; 422 for the guard-model presets), `POST /redteam/attack` (one probe against the scripted agent, default gullibility 1.0). |
 | Dashboard | `web/` | React 19 + TypeScript + Vite + TanStack Router/Query: leaderboard, attack success by script mode, rail trade-off, run detail. |
 | GPU stage | `gpu/` | `setup.sh`, `Dockerfile`, `serve_guards.sh`, `run_evals.sh`. See GPU stage. |
 

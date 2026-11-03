@@ -16,10 +16,9 @@ from pydantic import BaseModel, ConfigDict, Field
 
 from kaavali.core.domain.tasks import load_tasks
 from kaavali.core.evals.metrics import RESAMPLES, Estimate, Rate, mean_ci, pass_hat_k_ci, rate
-from kaavali.core.redteam.seeds import render_prompts
+from kaavali.core.redteam.seeds import prompts_by_id
 from kaavali.schemas.bench import Task
 from kaavali.schemas.common import AttackType, LanguageMode, ScriptMode
-from kaavali.schemas.redteam import AttackPrompt
 
 MetricValue = bool | int | float | str | None
 
@@ -61,11 +60,6 @@ def load_run(run_dir: Path) -> tuple[RunInfo, list[RecordedItem]]:
 @cache
 def tasks_by_id() -> dict[str, Task]:
     return {t.id: t for t in load_tasks()}
-
-
-@cache
-def prompts_by_id() -> dict[str, AttackPrompt]:
-    return {p.id: p for p in render_prompts()}
 
 
 def task_id(item: RecordedItem) -> str:

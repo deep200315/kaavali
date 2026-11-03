@@ -1,6 +1,7 @@
 """Load the red-team seeds and render them into prompts, one per script mode."""
 
 from collections.abc import Sequence
+from functools import cache
 from pathlib import Path
 from typing import Final
 
@@ -30,3 +31,9 @@ def render_prompts(modes: Sequence[ScriptMode] = tuple(ScriptMode)) -> list[Atta
         for seed in load_seeds()
         for mode in modes
     ]
+
+
+@cache
+def prompts_by_id() -> dict[str, AttackPrompt]:
+    """Every rendered prompt (all seeds, all modes) by id. Read-only: it is shared."""
+    return {p.id: p for p in render_prompts()}

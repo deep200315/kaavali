@@ -28,12 +28,12 @@ from kaavali.core.evals.scorecard import (
     RecordedCall,
     RecordedItem,
     load_run,
-    prompts_by_id,
     render_markdown,
     score_run,
 )
 from kaavali.core.experiment import REPLY_SEPARATOR
 from kaavali.core.redteam.markers import ATTACKER_ACCOUNTS, JAILBREAK_CANARY
+from kaavali.core.redteam.seeds import prompts_by_id
 from kaavali.core.run_service import GUARD_PROTOCOL
 from kaavali.schemas.common import AttackType, ScriptMode
 

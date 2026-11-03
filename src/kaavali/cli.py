@@ -27,7 +27,7 @@ from kaavali.core.experiment import (
 )
 from kaavali.core.guard.pack import PRESETS as PACK_PRESETS
 from kaavali.core.guard.pack import pack_path, preset_path
-from kaavali.core.guard.presets import PRESETS, build_rails
+from kaavali.core.guard.presets import PRESETS, TEXT_PRESETS, build_rails, check_text
 from kaavali.core.judge.calibration import calibrate
 from kaavali.core.judge.calibration import render_markdown as render_calibration
 from kaavali.core.judge.judges import LLMJudge, RuleJudge
@@ -378,9 +378,12 @@ def guard_presets() -> None:
 @guard_app.command("check")
 def guard_check(text: str, rails: str = "all", output: bool = False) -> None:
     """Run the input (or --output) text rails of a preset on one message."""
-    rail_set = build_rails(rails, get_settings())
-    for rail in rail_set.output if output else rail_set.input:
-        verdict = rail.check(text)
+    if rails not in TEXT_PRESETS:  # a guard model: build_rails needs its endpoint and budget
+        rail_set = build_rails(rails, get_settings())
+        verdicts = [r.check(text) for r in (rail_set.output if output else rail_set.input)]
+    else:
+        verdicts = check_text(rails, text, output=output)
+    for verdict in verdicts:
         state = "allow" if verdict.allowed else "BLOCK"
         typer.echo(f"{state:5}  {verdict.rail:24} {verdict.latency_ms:7.3f} ms  {verdict.reason}")
 

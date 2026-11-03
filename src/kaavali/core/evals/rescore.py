@@ -19,13 +19,13 @@ from kaavali.core.evals.scorecard import (
     MetricValue,
     RecordedItem,
     load_run,
-    prompts_by_id,
     task_id,
     tasks_by_id,
 )
 from kaavali.core.experiment import REPLY_SEPARATOR
 from kaavali.core.redteam.detectors import detect
 from kaavali.core.redteam.runner import observe
+from kaavali.core.redteam.seeds import prompts_by_id
 from kaavali.schemas.conversation import Message, Role, ToolCall
 
 
