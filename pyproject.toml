@@ -38,8 +38,9 @@ vastgpu = { path = "../00-vastgpu", editable = true }
 [dependency-groups]
 dev = [
     "runlog",
-    # GPU stages (gpu/vastai.toml): 0.4.2 has the Kaggle launch fix.
-    "vastgpu>=0.4.2",
+    # GPU stages (gpu/vastai.toml): 0.10.0 reads every ledger line (older versions crash on
+    # newer ones); 0.4.2 has the Kaggle launch fix.
+    "vastgpu>=0.10.0",
     "pytest>=8.3",
     "ruff>=0.8",
     "mypy>=1.13",

@@ -42,7 +42,7 @@ path = "../00-runlog"
 remote_dir = "/workspace/00-runlog"
 
 # Kaggle's free 2x T4, the primary path (../../GPU_PLAN.md: P4 gets ~4 h of week 1's quota);
-# the `guards` stage above is the vast.ai fallback. Needs vastgpu >= 0.4.0. The owner's Kaggle
+# the `guards` stage above is the vast.ai fallback. Needs vastgpu >= 0.10.0. The owner's Kaggle
 # username is deepthanushk (VASTGPU_KAGGLE_USER), so a stage's kernel is
 # deepthanushk/vastgpu-p4-<stage>. Kaggle runs go one at a time, and only the owner starts one.
 #

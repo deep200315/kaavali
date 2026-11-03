@@ -105,3 +105,23 @@ def test_kaggle_setup_never_lets_uv_install_into_the_image_python() -> None:
     assert 'uv pip install --python "$VENV/bin/python"' in script
     assert "VIRTUAL_ENV=" not in script  # the pattern UV_SYSTEM_PYTHON overrides
     assert 'VLLM_SPEC="${VLLM_SPEC:-vllm==0.32.0}"' in script  # torch 2.13.0, CUDA 13.0.3 wheels
+
+
+def _locked_version(name: str) -> str:
+    lock = tomllib.loads((GPU.parent / "uv.lock").read_text(encoding="utf-8"))
+    (package,) = [p for p in lock["package"] if p["name"] == name]
+    return str(package["version"])
+
+
+def test_clean_clones_and_ci_check_out_the_locked_sibling_versions() -> None:
+    # A Kaggle push runs from gpu/clean_clones.sh's layout, and CI from the workflow's: both must
+    # check out the runlog and vastgpu that uv.lock records, or `uv sync --locked` fails there.
+    script = (GPU / "clean_clones.sh").read_text(encoding="utf-8")
+    workflow = (GPU.parent / ".github/workflows/check.yml").read_text(encoding="utf-8")
+    for name, var in (("runlog", "RUNLOG_REF"), ("vastgpu", "VASTGPU_REF")):
+        tag = f"v{_locked_version(name)}"
+        assert f'{var}="${{{var}:-{tag}}}"' in script
+        assert f"ref: {tag}\n          path: 00-{name}" in workflow
+    major, minor, *_ = (int(part) for part in _locked_version("vastgpu").split("."))
+    assert (major, minor) >= (0, 10)  # 0.10.0 reads every ledger line; older versions crash
+    subprocess.run(["bash", "-n", str(GPU / "clean_clones.sh")], check=True)

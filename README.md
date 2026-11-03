@@ -365,10 +365,31 @@ Two paths. Kaggle's free 2×T4 is the plan (`GPU_PLAN.md`), and vast.ai's L40S i
   vLLM 0.32 runs on T4 at all).
 - **Stages.** `t4-smoke`, `t4-guards` and `t4-guards-resume` are in `gpu/vastai.toml`
   (`backend = "kaggle"`, T4 ×2) and pass `vastgpu check`. Kaggle runs go one at a time, and only
-  the owner starts one:
+  the owner starts one.
+- **Kernels.** Each stage is its own Kaggle kernel. All three check `HF_TOKEN` first (the smoke
+  loads Llama Guard 4 too), so each needs the secret attached:
+
+  | Stage | Kernel |
+  | --- | --- |
+  | `t4-smoke` | `deepthanushk/vastgpu-p4-t4-smoke` |
+  | `t4-guards` | `deepthanushk/vastgpu-p4-t4-guards` |
+  | `t4-guards-resume` | `deepthanushk/vastgpu-p4-t4-guards-resume` |
+
+- **Push from clean clones.** A push ships committed code (`git archive HEAD`) of this repo and
+  `../00-runlog`, and runs the vastgpu in `../00-vastgpu`. Other sessions edit those shared
+  checkouts, so push from a clean sibling layout instead. `gpu/clean_clones.sh` clones this repo
+  at HEAD, runlog at v0.1.0 and vastgpu at v0.10.0 (the locked versions) into
+  `~/vastgpu-clean/p4`, runs `uv sync --locked` and `vastgpu check` there. `run-all` pulls into
+  that clone's `gpu/results/kaggle-*`; copy it into this checkout to commit it. vastgpu keeps its
+  ledger and run state in `~/.vastgpu`, so a separate `pull --project <this checkout>` also works
+  if `run-all` was interrupted.
 
 ```bash
-export VASTGPU_KAGGLE_USER=deepthanushk VG="uv run vastgpu"   # vastgpu >= 0.4.2, a dev dependency
+bash gpu/clean_clones.sh    # rerun after every new commit, before every push
+```
+
+```bash
+cd ~/vastgpu-clean/p4/04-kaavali && export VASTGPU_KAGGLE_USER=deepthanushk VG="uv run vastgpu"   # vastgpu 0.10.0
 ```
 
 ```bash
@@ -398,7 +419,7 @@ Nemotron-Safety-Guard-8B-v3 and Llama Guard 4 12B in the pinned `vllm/vllm-opena
   within seconds without it.
 
 ```bash
-VG="uv run vastgpu"   # vastgpu >= 0.4.2, a dev dependency
+VG="uv run vastgpu"   # vastgpu >= 0.10.0, a dev dependency
 ```
 
 ```bash
