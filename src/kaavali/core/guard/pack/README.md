@@ -76,3 +76,21 @@ real models.
   content-safety call.
 - **Rename ahead.** Newer releases call `rails.tool_output` `rails.tool_call` (the old name
   stays as an alias).
+
+## Upstream issue candidate (not filed)
+
+**Custom Telugu refusals are ignored.** NeMo's multilingual content-safety refusal
+(`rails.config.content_safety.multilingual`) never returns a configured `te` message.
+`nemoguardrails/library/content_safety/actions.py:detect_language` first detects the
+language. With the `multilingual` extra, fast-langdetect correctly returns `te` for Telugu
+script. The function then replaces any language outside `SUPPORTED_LANGUAGES` (en, es, zh,
+de, fr, hi, ja, ar, th) with `"en"`, and only after that looks up `refusal_messages`.
+Telugu-script and romanised Telugu customers both get the English refusal.
+
+Demonstrated against 0.24.1 by
+`tests/test_pack.py::test_upstream_multilingual_refusal_falls_back_to_english_for_telugu`.
+The test asserts the current behaviour, so it fails once upstream changes it.
+
+Workaround here: our flows refuse with `kaavali_refusal` (by script), not NeMo's
+multilingual path. `test_pack_refuses_telugu_in_telugu` checks that the same message gets the
+Telugu refusal.
