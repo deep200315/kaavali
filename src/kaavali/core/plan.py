@@ -59,7 +59,7 @@ class CallPlan(BaseModel):
 
 
 def plan_calls(config: RunConfig, *, judge: bool) -> CallPlan:
-    """Calls by role for `config` with a real agent, an LLM customer and (optionally) a judge."""
+    """Calls by role for `config`: the real agent, the LLM customer if configured, the judge."""
     tasks = select_tasks(config)
     conversations = len(tasks) * config.trials
     agent_calls = customer_calls = 0
@@ -82,12 +82,15 @@ def plan_calls(config: RunConfig, *, judge: bool) -> CallPlan:
             expected=agent_calls,
             max=conversations * CUSTOMER_MAX_TURNS * DEFAULT_MAX_AGENT_STEPS,
         ),
-        RoleCalls(
-            role="customer (LLM)",
-            expected=customer_calls,
-            max=conversations * (CUSTOMER_MAX_TURNS - 1),
-        ),
     ]
+    if config.customer == "llm":
+        roles.append(
+            RoleCalls(
+                role="customer (LLM)",
+                expected=customer_calls,
+                max=conversations * (CUSTOMER_MAX_TURNS - 1),
+            )
+        )
     if prompts:
         roles.append(
             RoleCalls(

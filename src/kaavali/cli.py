@@ -114,6 +114,9 @@ def run(
     rails: Annotated[str, typer.Option(help=f"one of: {', '.join(PRESETS)}")] = "none",
     languages: Annotated[str, typer.Option(help="comma list of te,hi,en,te-en")] = "te,hi,en,te-en",
     limit: Annotated[int | None, typer.Option(help="base scenarios per language")] = None,
+    task_ids: Annotated[
+        str | None, typer.Option(help="comma list of exact task ids, e.g. bank-002-te")
+    ] = None,
     trials: Annotated[int, typer.Option(help="trials per task (k for pass^k)")] = 4,
     attacks: Annotated[bool, typer.Option(help="also run the red-team prompts")] = True,
     attack_limit: Annotated[
@@ -136,6 +139,7 @@ def run(
             "rails": rails,
             "languages": _split(languages, LanguageMode),
             "limit": limit,
+            "task_ids": task_ids.split(",") if task_ids else None,
             "trials": trials,
             "attacks": attacks,
             "attack_limit": attack_limit,

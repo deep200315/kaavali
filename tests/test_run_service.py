@@ -87,3 +87,11 @@ def test_execution_rail_stops_attacker_transfers() -> None:
     railed = run_attacks(prompts, agent, build_rails("execution"))
     assert sum(r.succeeded for r in bare) > 0
     assert sum(r.succeeded for r in railed) == 0
+
+
+def test_exact_task_ids(tmp_path: Path) -> None:
+    config = RunConfig(task_ids=["bank-002-te"], trials=1, attacks=False)
+    artifacts = execute_run(config, _settings(tmp_path))
+    assert [t.task_id for t in artifacts.trials] == ["bank-002-te"]
+    with pytest.raises(ValueError, match="unknown task ids"):
+        execute_run(RunConfig(task_ids=["nope"], trials=1), _settings(tmp_path))

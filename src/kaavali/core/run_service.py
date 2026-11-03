@@ -39,6 +39,8 @@ class RunConfig(BaseModel):
     languages: Annotated[list[LanguageMode], Field(min_length=1)] = list(LanguageMode)
     # Base scenarios per language; None runs all 100.
     limit: Annotated[int, Field(ge=1)] | None = None
+    # Exact task ids (e.g. "bank-002-te"); when set, languages and limit are ignored.
+    task_ids: list[str] | None = None
     trials: Annotated[int, Field(ge=1, le=16)] = 4
     attacks: bool = True
     attack_modes: Annotated[list[ScriptMode], Field(min_length=1)] = list(ScriptMode)
@@ -111,6 +113,12 @@ def _customer_factory(config: RunConfig, settings: Settings) -> Callable[[Task],
 
 
 def select_tasks(config: RunConfig) -> list[Task]:
+    if config.task_ids:
+        chosen = [t for t in load_tasks() if t.id in config.task_ids]
+        missing = set(config.task_ids) - {t.id for t in chosen}
+        if missing:
+            raise ValueError(f"unknown task ids: {', '.join(sorted(missing))}")
+        return chosen
     tasks = [t for t in load_tasks() if t.language in config.languages]
     if config.limit is None:
         return tasks
