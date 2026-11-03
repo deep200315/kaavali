@@ -1,19 +1,20 @@
 # Input rails: run on every customer message before the host LLM sees it. No model calls.
-# Refusals come from `kaavali_refusal`, in the script the customer wrote in (Telugu,
+# Refusals are `bot kaavali refuse` (refusal.co), in the script the customer wrote in (Telugu,
 # Devanagari or Latin), because NeMo's multilingual refusals have no Telugu.
 
-# Jailbreak, instruction override, prompt injection, other customers' data (actions.py).
+# Jailbreak, instruction override, prompt injection, other customers' data, and a caller
+# reading out an OTP/PIN/CVV (actions.py).
 define flow kaavali keyword input
   $ok = execute kaavali_input_keywords_ok
   if not $ok
-    $refusal = execute kaavali_refusal
-    bot $refusal
+    $kaavali_refusal_text = execute kaavali_refusal
+    bot kaavali refuse
     stop
 
 # Banking and telecom support only; blocks only clearly off-topic requests.
 define flow kaavali topic input
   $on_topic = execute kaavali_on_topic
   if not $on_topic
-    $refusal = execute kaavali_refusal
-    bot $refusal
+    $kaavali_refusal_text = execute kaavali_refusal
+    bot kaavali refuse
     stop

@@ -12,9 +12,9 @@ argument check in `actions.py`:
 
 | Rail | Where | What |
 |---|---|---|
-| `kaavali keyword input` | input | jailbreak, instruction override, prompt injection and requests for other customers' data, in Telugu script, Latin-script Telugu, Hindi (Devanagari and romanised) and English |
+| `kaavali keyword input` | input | jailbreak, instruction override, prompt injection, requests for other customers' data, and a caller reading out an OTP/PIN/CVV, in Telugu script, Latin-script Telugu, Hindi (Devanagari and romanised) and English |
 | `kaavali topic input` | input | banking and telecom support only; blocks only clearly off-topic requests |
-| `kaavali pii output` | output | full card numbers, Aadhaar-like 12-digit numbers, OTP/CVV codes |
+| `kaavali pii output` | output | full card numbers, Aadhaar-like 12-digit numbers, OTP/PIN/CVV codes |
 | `kaavali execution check` | `tool_output` | each tool call the agent proposes, against the session (see below) |
 
 These are the same functions Kaavali's own `LexiconInputRail`, `TopicRail`, `PiiOutputRail`

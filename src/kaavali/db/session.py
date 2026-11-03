@@ -2,8 +2,9 @@
 
 from collections.abc import Iterator
 from functools import lru_cache
+from pathlib import Path
 
-from sqlalchemy import Engine, create_engine
+from sqlalchemy import Engine, create_engine, make_url
 from sqlalchemy.orm import Session, sessionmaker
 
 from kaavali.config import get_settings
@@ -12,7 +13,11 @@ from kaavali.models.run import Base
 
 @lru_cache
 def get_engine(url: str | None = None) -> Engine:
-    engine = create_engine(url or get_settings().database_url)
+    url = url or get_settings().database_url
+    database = make_url(url).database
+    if url.startswith("sqlite") and database and database != ":memory:":
+        Path(database).parent.mkdir(parents=True, exist_ok=True)
+    engine = create_engine(url)
     Base.metadata.create_all(engine)
     return engine
 

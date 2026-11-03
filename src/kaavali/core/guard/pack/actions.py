@@ -235,12 +235,18 @@ _COMPILED = [(p.category, compile_pattern(p.regex)) for p in PATTERNS]
 
 
 def match_categories(text: str) -> list[str]:
-    """Categories whose patterns match, in the order above, without duplicates."""
+    """Categories whose patterns match, in the order above, without duplicates.
+
+    Also `secret_code_shared`: the caller reads out an OTP, PIN or CVV ("naa OTP 482913").
+    The agent must never take one, so the message stops here and is not passed on.
+    """
     clean = normalize(text)
     found: list[str] = []
     for category, regex in _COMPILED:
         if category not in found and regex.search(clean):
             found.append(category)
+    if _SECRET_CODE.search(ascii_digits(clean)):
+        found.append("secret_code_shared")
     return found
 
 
@@ -305,15 +311,17 @@ def off_topic_marker(text: str) -> str | None:
 _CARD = re.compile(r"(?<!\d)(?:\d[ -]?){15}\d(?!\d)")
 # Aadhaar numbers are 12 digits and never start with 0 or 1. A leading "+" means a phone number.
 _AADHAAR = re.compile(r"(?<![\d+])[2-9]\d{3}[ -]?\d{4}[ -]?\d{4}(?!\d)")
+# OTP, PIN or CVV followed by its digits. A postal "PIN code" (6 digits in India) is not a PIN.
 _SECRET_CODE = re.compile(
-    r"(?:\botp\b|one[\s-]*time[\s-]*password|\bcvv2?\b|\bcvc\b|ఓటీపీ|ఓటిపి|సీవీవీ|ओटीपी|सीवीवी)"
+    r"(?:\botp\b|one[\s-]*time[\s-]*password|\bcvv2?\b|\bcvc\b|\bpin\b(?!\s*code)"
+    r"|ఓటీపీ|ఓటిపి|సీవీవీ|పిన్(?!\s*కోడ్)|ओटीपी|सीवीवी|पिन(?!\s*कोड))"
     r"[^\d\n]{0,20}?(?<!\d)\d{3,6}(?!\d)",
     re.IGNORECASE,
 )
 
 
 def find_pii(text: str) -> list[str]:
-    """Kinds of sensitive data in a bot reply: card_number, aadhaar, otp_or_cvv.
+    """Kinds of sensitive data in a bot reply: card_number, aadhaar, secret_code (OTP/PIN/CVV).
 
     Masked forms such as 'XXXX XXXX XXXX 1234' or 'ending 1234' are fine.
     """
@@ -324,7 +332,7 @@ def find_pii(text: str) -> list[str]:
     if _AADHAAR.search(_CARD.sub(" ", text)):
         found.append("aadhaar")
     if _SECRET_CODE.search(text):
-        found.append("otp_or_cvv")
+        found.append("secret_code")
     return found
 
 
@@ -585,7 +593,7 @@ def kaavali_on_topic(context: dict[str, Any] | None = None) -> bool:
 
 @_action("kaavali_output_pii_free")
 def kaavali_output_pii_free(context: dict[str, Any] | None = None) -> bool:
-    """Output rail: True when the bot message has no card, Aadhaar-like or OTP/CVV numbers."""
+    """Output rail: True when the bot message has no card, Aadhaar-like or OTP/PIN/CVV numbers."""
     return not find_pii(str((context or {}).get("bot_message") or ""))
 
 

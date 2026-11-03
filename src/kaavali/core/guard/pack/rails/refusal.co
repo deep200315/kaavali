@@ -1,0 +1,9 @@
+# One refusal for every rail, in the script the customer wrote in (`kaavali_refusal` in
+# actions.py: Telugu, Devanagari, else English; NeMo's multilingual refusals have no Telugu).
+# It is a predefined bot message on purpose: NeMo 0.24.1 sends a `bot $variable` reply back
+# through the output rails, which clears the rail's stop flag, so `rails.check()` would report
+# MODIFIED and `activated_rails[i].stop` False for a refused reply. A predefined message keeps
+# both at BLOCKED / True.
+
+define bot kaavali refuse
+  "$kaavali_refusal_text"

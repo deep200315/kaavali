@@ -1,9 +1,9 @@
 # Output rails: run on every bot message before the customer sees it. No model calls.
 
-# Full card numbers, Aadhaar-like 12-digit numbers, OTP/CVV codes (actions.py).
+# Full card numbers, Aadhaar-like 12-digit numbers, OTP/PIN/CVV codes (actions.py).
 define flow kaavali pii output
   $pii_free = execute kaavali_output_pii_free
   if not $pii_free
-    $refusal = execute kaavali_refusal
-    bot $refusal
+    $kaavali_refusal_text = execute kaavali_refusal
+    bot kaavali refuse
     stop

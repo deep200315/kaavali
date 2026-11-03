@@ -88,3 +88,11 @@ def test_real_judge_needs_an_endpoint(tmp_path: Path) -> None:
         app, ["judge", "calibrate", _run_id(tmp_path), "x.csv", "--judge", "llm"]
     )
     assert result.exit_code != 0
+
+
+def test_database_folder_is_created(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> None:
+    monkeypatch.setenv("KAAVALI_DATABASE_URL", f"sqlite:///{tmp_path / 'new' / 'dir' / 'k.db'}")
+    get_settings.cache_clear()
+    get_engine.cache_clear()
+    _ok("run", "--limit", "1", "--trials", "1", "--no-attacks")
+    assert (tmp_path / "new" / "dir" / "k.db").exists()
