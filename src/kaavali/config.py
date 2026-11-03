@@ -1,0 +1,36 @@
+"""Settings from the environment (prefix KAAVALI_). Validated once at startup."""
+
+from functools import lru_cache
+from pathlib import Path
+from typing import Annotated
+
+from pydantic import Field, SecretStr
+from pydantic_settings import BaseSettings, SettingsConfigDict
+
+
+class Settings(BaseSettings):
+    model_config = SettingsConfigDict(
+        env_prefix="KAAVALI_", env_file=".env", extra="ignore", frozen=True
+    )
+
+    database_url: str = "sqlite:///./kaavali.db"
+    data_dir: Path = Path(".kaavali")
+    # Real model calls allowed in total, across restarts. 0 means fakes only.
+    hard_limit: Annotated[int, Field(ge=0)] = 0
+    ledger_path: Path = Path(".kaavali/llm_ledger.json")
+    # Any OpenAI-compatible endpoint: the agent under test, the simulated customer, the judge.
+    agent_base_url: str | None = None
+    agent_model: str | None = None
+    agent_api_key: SecretStr | None = None
+    simulator_base_url: str | None = None
+    simulator_model: str | None = None
+    judge_base_url: str | None = None
+    judge_model: str | None = None
+    guard_base_url: str | None = None
+    guard_model: str | None = None
+    request_timeout_s: Annotated[float, Field(gt=0)] = 60.0
+
+
+@lru_cache
+def get_settings() -> Settings:
+    return Settings()
