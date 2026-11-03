@@ -1,0 +1,84 @@
+{
+  "schema_version": "1.0",
+  "run_id": "20261103T162515Z-guard-baselines-1eca",
+  "project": "04-kaavali",
+  "experiment": "guard-baselines",
+  "command": [
+    "/Users/deeptanushkapaka/Downloads/nvidia-portfolio/04-kaavali/.venv/bin/kaavali",
+    "baselines"
+  ],
+  "started_at": "2026-11-03T16:25:15.933569Z",
+  "ended_at": "2026-11-03T16:25:20.190764Z",
+  "status": "succeeded",
+  "git": {
+    "commit": "9503c8001c82ba30c6dba302bb791b7a16f7b30c",
+    "dirty": false
+  },
+  "config": {
+    "presets": [
+      "none",
+      "all"
+    ],
+    "gullibility": 1.0,
+    "noise": 0.0,
+    "trials": 1,
+    "limit": null
+  },
+  "config_sha256": "52eba111e8f91e2039d807ef3c4574ab9d5831e06d05e00af8fb0178c6578a67",
+  "seed": 0,
+  "dataset": {
+    "name": "kaavali-tasks",
+    "version": "0.1.0",
+    "sha256": "786a44f2094cf02b20640175cb0d512f4a632a3a5bec1c5d0971d8203f38e066",
+    "item_count": 400
+  },
+  "models": {
+    "agent": {
+      "provider": "fake",
+      "deployment": "scripted-baseline",
+      "model": null
+    },
+    "customer": {
+      "provider": "fake",
+      "deployment": "scripted-customer",
+      "model": null
+    }
+  },
+  "prices": {
+    "source": "scripted components cost nothing; real deployments are unpriced",
+    "date": "2026-11-03",
+    "prices": {
+      "scripted-baseline": {
+        "input_per_mtok": 0.0,
+        "output_per_mtok": 0.0,
+        "cached_input_per_mtok": null
+      },
+      "scripted-customer": {
+        "input_per_mtok": 0.0,
+        "output_per_mtok": 0.0,
+        "cached_input_per_mtok": null
+      }
+    }
+  },
+  "budget": {
+    "hard_limit": 0,
+    "ledger_path": ".kaavali/llm_ledger.json",
+    "ledger_before": 5,
+    "ledger_after": 5,
+    "note": null
+  },
+  "environment": {
+    "os": "macOS-27.0-arm64-arm-64bit",
+    "python": "3.12.16",
+    "cpu": "Apple M6",
+    "gpus": [],
+    "image": null,
+    "image_digest": null,
+    "dph": null,
+    "instance_id": null
+  },
+  "log_payloads": false,
+  "error": null,
+  "backfilled": false,
+  "nulls": []
+}

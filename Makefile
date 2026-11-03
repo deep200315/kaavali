@@ -1,6 +1,6 @@
 SECRET_ENV ?= ../.env.azure
 
-.PHONY: install lint typecheck test test-live coverage secret-scan validate check run web web-build demo
+.PHONY: install lint typecheck test test-live coverage secret-scan validate eval-gate check run web web-build demo baselines
 
 install:
 	uv sync
@@ -31,7 +31,12 @@ secret-scan:
 validate:
 	RUNLOG_ENV_AZURE_PATH=$(SECRET_ENV) uv run runlog validate-all results
 
-check: lint typecheck coverage validate secret-scan
+# EVALS.md's regression gate (evals/thresholds.yaml): re-score the committed runs with the
+# current checkers, re-run the offline suites (fakes only) against their pinned numbers.
+eval-gate:
+	uv run kaavali eval-gate
+
+check: lint typecheck coverage validate eval-gate secret-scan
 	@echo "make check: all passed"
 
 run:
@@ -45,3 +50,6 @@ web-build:
 
 demo:
 	uv run kaavali demo
+
+baselines:
+	uv run kaavali baselines

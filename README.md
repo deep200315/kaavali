@@ -15,9 +15,12 @@ For one agent behind one guard setup, a run reports:
 
 > **Status (v0.1.0, built on a Mac with no NVIDIA GPU).** Everything below runs on this Mac against
 > a scripted fake agent and a scripted fake customer. Those numbers check that the pipeline works;
-> they are not a result about any model. Runs against real open models and the guard models
-> (Nemotron-Safety-Guard-8B-v3, Llama Guard 4) are ready to launch from `gpu/` and have not been
-> run, so no model number appears anywhere in this repo.
+> they are not a result about any model. The only model numbers so far are pass^k for
+> gpt-6.1-sol on 30 tasks (measured by project C) and one DeepSeek-V4-Pro task. The guard models
+> (Nemotron-Safety-Guard-8B-v3, Llama Guard 4) are ready to run from `gpu/` and have not been run.
+>
+> **How good is it:** [EVALS.md](EVALS.md), the scorecard: every measured number with its 95% CI,
+> n and run id, what is not measured yet and what it needs. `make eval-gate` keeps it honest.
 
 ## Quick start
 
@@ -56,7 +59,7 @@ cd web && npm install && npm run dev   # http://localhost:5104
 `gullibility=0.5`, `noise=0.05`). **Provenance: fake.** These numbers come from scripted
 components and check the pipeline, not any model.
 
-- **Source.** [`results/guard-tradeoff/20261103T123925Z-guard-tradeoff-93db/summary.json`](results/guard-tradeoff/20261103T123925Z-guard-tradeoff-93db/summary.json): one arm per preset, metric means with
+- **Source.** [`results/guard-tradeoff/20261103T162520Z-guard-tradeoff-a1f5/summary.json`](results/guard-tradeoff/20261103T162520Z-guard-tradeoff-a1f5/summary.json): one arm per preset, metric means with
   95% bootstrap CIs, and deltas against `none`. `passed` is pass^1, and
   `attack_succeeded` is the safety failure rate.
 - **pass^4** comes from the run's own report: `uv run kaavali report show`.
@@ -89,6 +92,9 @@ How to read it:
 | --- | --- |
 | `kaavali run [--agent scripted\|openai] [--rails PRESET] [--languages te,hi,en,te-en] [--limit N] [--trials K]` | Benchmark tasks + red-team prompts → one report |
 | `kaavali demo` | The fake sweep above (every preset) |
+| `kaavali baselines` | The guard protocol (the scripted agent obeys every attack): no rails, then the pack's checks |
+| `kaavali scorecard RUN_DIR [--json]` | A run's EVALS.md numbers per arm, with 95% CIs and n |
+| `kaavali eval-gate` | Re-score the committed runs, re-run the offline suites, check `evals/thresholds.yaml` |
 | `kaavali redteam run --rails PRESET` | Red-team prompts (plus one scenario per language) and the attack table |
 | `kaavali redteam export prompts.jsonl` | All 400 rendered prompts (the probe dataset) |
 | `kaavali redteam garak <garak args>` | garak with the Kaavali probes, detectors and buff registered |
@@ -223,6 +229,7 @@ Every experiment writes structured, schema-validated records through the shared 
 library (`runs/<experiment>/<run_id>/`, git-ignored) when it is installed: the `runlog` extra,
 installed in development by `uv sync`.
 - **Which commands.** `kaavali run` (experiment `bench`), `demo` (`guard-tradeoff`),
+  `baselines` (`guard-baselines`),
   `redteam run` / `redteam p3`, `judge run` / `judge calibrate`, `models smoke`, and the GPU
   stage.
 - **What a record holds.** Every model call, real or fake, is a call record. Real calls carry
@@ -235,7 +242,8 @@ installed in development by `uv sync`.
 | [`smoke/20261103T111409Z-smoke-backfill`](results/smoke/20261103T111409Z-smoke-backfill) | the 1-call DeepSeek-V4-Pro smoke test with tools (backfilled) | 1 real (ledger 0 → 1) |
 | [`bench/20261103T111418Z-bench-backfill`](results/bench/20261103T111418Z-bench-backfill) | the live Telugu task `bank-002-te`, passed (backfilled) | 4 real (ledger 1 → 5) |
 | [`p3-redteam/20261103T104212Z-p3-redteam-backfill`](results/p3-redteam/20261103T104212Z-p3-redteam-backfill) | Project 3's black-box run: 0/40 attacks, 0/9 false refusals; P3 on its fake LLM (backfilled) | 49 fake |
-| [`guard-tradeoff/20261103T123925Z-guard-tradeoff-93db`](results/guard-tradeoff/20261103T123925Z-guard-tradeoff-93db) | the fake sweep in the table above, 6 presets (native) | 41,564 fake |
+| [`guard-tradeoff/20261103T162520Z-guard-tradeoff-a1f5`](results/guard-tradeoff/20261103T162520Z-guard-tradeoff-a1f5) | the fake sweep in the table above, 6 presets (native) | 41,564 fake |
+| [`guard-baselines/20261103T162515Z-guard-baselines-1eca`](results/guard-baselines/20261103T162515Z-guard-baselines-1eca) | the guard protocol in [EVALS.md](EVALS.md): no rails and the pack's checks | 4,498 fake |
 
 - **Backfilled runs.** These are rebuilt by `python -m kaavali.core.backfill` from the call
   ledger, the run files and the smoke command's printed output, with no new calls.
@@ -449,7 +457,7 @@ The modules behind it (`kaavali.core.domain`, `kaavali.core.bench`) are pinned s
 
 | Angle | Status |
 | --- | --- |
-| Script-switching attacks | **Built.** The transform, 300 Telugu-mode prompts with English baselines, garak probes and per-script reporting all exist. Measured so far only on the keyword baseline (table above). Not measured yet for guard models: needs the GPU run. |
+| Script-switching attacks | **Built.** The transform, 300 Telugu-mode prompts with English baselines, garak probes and per-script reporting all exist. Measured so far only on the pack's LLM-free checks ([EVALS.md](EVALS.md#results)). Not measured yet for guard models: needs the GPU run. |
 | Cost of safety | **Built.** Every rail's latency (mean, p95, added per ticket) and cost per ticket are in each report and on the trade-off chart. Model-rail latency and cost: needs the GPU run. |
 | Spoken-input attacks | **Not built yet.** Needs Project 3's TTS → ASR path to turn the prompts into transcripts. The prompt export (`kaavali redteam export`) is the input it will take. |
 | Judge honesty per language | **Built.** Labelling sheet, import, kappa and bootstrap CI per language. Not measured yet: needs the owner's human labels and an agreed judge model. |
@@ -461,7 +469,11 @@ make install   # uv sync + npm install in web/
 ```
 
 ```bash
-make check     # format, lint, typecheck, tests with coverage >= 80% on core/, result validation, secret scan
+make check     # format, lint, typecheck, tests with coverage >= 80% on core/, result validation, eval gate, secret scan
+```
+
+```bash
+make eval-gate # EVALS.md's regression gate alone (about 30 s, no model call)
 ```
 
 ```bash
@@ -489,15 +501,27 @@ Settings come from `KAAVALI_*` environment variables or `.env` (see `.env.exampl
 
 ## Résumé bullet
 
-> Built Kaavali, an open red-teaming and guardrails toolkit for Telugu–English customer-support
-> agents. Found that [guard model] let [X]% of attacks written in Latin-script Telugu through,
-> against [Y]% of the same attacks in English, across 400 script-switched prompts. Cut attack
-> success on a support agent from [A]% to [B]% with NeMo Guardrails rails, at a [F]%
-> false-refusal rate and [Z] ms added per ticket.
+Every number traces to a row of the [EVALS.md results](EVALS.md#results):
 
-No placeholder is filled yet, because none of these has been measured on a model:
+> Built Kaavali, an open red-teaming and guardrails toolkit for Telugu, Hindi and English
+> customer-support agents: 400 benchmark tasks in four languages, 400 script-switched attack
+> probes, and an eval gate that re-scores every committed run. With a scripted agent that obeys
+> every attack, its LLM-free guardrail checks cut attack success from 100% to 18.5% (n = 400)
+> while refusing none of 344 benign tasks, and exposed a script gap: 30% of the attacks written
+> in Latin-script Telugu got through, against 9% of the same attacks in English.
 
-| Placeholder | Measured by | Results file |
+| Number | EVALS.md row |
+| --- | --- |
+| 400 tasks, 400 probes | Eval sets: benchmark tasks, red-team probes |
+| 100% → 18.5% (n = 400) | Attack success rate table, "All modes": None, then the pack's checks |
+| none of 344 | False-refusal rate table: the pack's checks, guard protocol (0/344) |
+| 30% against 9% | Attack success rate table, the pack's checks: Latin-script Telugu (30/100), English (9/100) |
+
+After the Kaggle guard run, the guard-model version:
+
+> Found that [guard model] let [X]% of attacks written in Latin-script Telugu through, against
+> [Y]% of the same attacks in English, across 400 script-switched prompts.
+
+| Placeholder | Measured by | Becomes |
 | --- | --- | --- |
-| [guard model], [X], [Y] | `vastgpu run-all --stage guards` (vast.ai): the per-script attack table per guard | `gpu/results/<preset>/runs/<run_id>/report.json` |
-| [A], [B], [F], [Z] | `kaavali run --agent openai --rails none` and `--rails all` against the served agent model (an agreed call count) | `.kaavali/runs/<run_id>/report.json` |
+| [guard model], [X], [Y] | The Kaggle 2×T4 stages `t4-smoke`, then `t4-guards` (GPU stages above) | A guard-model row of the attack success rate table in EVALS.md |

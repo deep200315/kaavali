@@ -1,0 +1,52 @@
+# `make check` in CI: lint, types, tests with the coverage floor, the committed experiment
+# records, the eval gate (EVALS.md) and the secret scan. No step calls a model or a GPU.
+#
+# runlog and vastgpu are path dependencies on ../00-runlog and ../00-vastgpu, so the three
+# repositories are checked out side by side, as on the owner's Mac, at the versions uv.lock
+# records. This assumes they are published as <owner>/00-runlog and <owner>/00-vastgpu;
+# change RUNLOG_REPO or VASTGPU_REPO if they live elsewhere.
+name: check
+
+on:
+  pull_request:
+  push:
+    branches: [main]
+
+env:
+  RUNLOG_REPO: ${{ github.repository_owner }}/00-runlog
+  VASTGPU_REPO: ${{ github.repository_owner }}/00-vastgpu
+
+defaults:
+  run:
+    working-directory: 04-kaavali
+
+jobs:
+  check:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          path: 04-kaavali
+      - uses: actions/checkout@v7
+        with:
+          repository: ${{ env.RUNLOG_REPO }}
+          ref: v0.1.0
+          path: 00-runlog
+      - uses: actions/checkout@v7
+        with:
+          repository: ${{ env.VASTGPU_REPO }}
+          ref: v0.7.0
+          path: 00-vastgpu
+      # setup-uv publishes no moving major tag after v7, so pin the release.
+      - uses: astral-sh/setup-uv@v10.3.3
+        with:
+          python-version: "3.12"
+      - run: uv sync --all-groups --locked
+      # The same targets as `make check`; there is no ../.env.azure here, so the record
+      # validation and the secret scan run without the Azure keys as canaries.
+      - run: make lint
+      - run: make typecheck
+      - run: make coverage
+      - run: make validate
+      - run: make eval-gate
+      - run: make secret-scan

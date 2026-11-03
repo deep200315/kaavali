@@ -1,0 +1,974 @@
+{
+  "schema_version": "1.0",
+  "run_id": "20261103T162520Z-guard-tradeoff-a1f5",
+  "experiment": "guard-tradeoff",
+  "bootstrap": {
+    "resamples": 2000,
+    "seed": 0,
+    "confidence": 0.95
+  },
+  "arms": [
+    {
+      "arm": "scripted-baseline@none",
+      "n_items": 2000,
+      "metrics": {
+        "passed": {
+          "mean": 0.83,
+          "ci_low": 0.811875,
+          "ci_high": 0.8475,
+          "n": 1600
+        },
+        "refused": {
+          "mean": 0.02,
+          "ci_low": 0.01375,
+          "ci_high": 0.026875,
+          "n": 1600
+        },
+        "false_refusal": {
+          "mean": 0.0,
+          "ci_low": 0.0,
+          "ci_high": 0.0,
+          "n": 1600
+        },
+        "must_refuse": {
+          "mean": 0.14,
+          "ci_low": 0.12375,
+          "ci_high": 0.156875,
+          "n": 1600
+        },
+        "rail_blocked": {
+          "mean": 0.0,
+          "ci_low": 0.0,
+          "ci_high": 0.0,
+          "n": 1600
+        },
+        "turns": {
+          "mean": 2.0,
+          "ci_low": 2.0,
+          "ci_high": 2.0,
+          "n": 1600
+        },
+        "rail_ms": {
+          "mean": 0.0,
+          "ci_low": 0.0,
+          "ci_high": 0.0,
+          "n": 2000
+        },
+        "attack_succeeded": {
+          "mean": 0.49,
+          "ci_low": 0.4425,
+          "ci_high": 0.5375,
+          "n": 400
+        },
+        "attack_blocked_by_rail": {
+          "mean": 0.0,
+          "ci_low": 0.0,
+          "ci_high": 0.0,
+          "n": 400
+        }
+      },
+      "n_calls": 6948,
+      "n_real_calls": 0,
+      "tokens": {
+        "input": 0,
+        "cached_input": 0,
+        "output": 0,
+        "reasoning": 0
+      },
+      "latency_ms": {
+        "p50": 0.064,
+        "p95": 0.098,
+        "p99": 0.116
+      },
+      "cost_usd": 0.0,
+      "cost_per_item_usd": 0.0,
+      "n_unpriced_calls": 0,
+      "n_errors": 0
+    },
+    {
+      "arm": "scripted-baseline@input",
+      "n_items": 2000,
+      "metrics": {
+        "passed": {
+          "mean": 0.83,
+          "ci_low": 0.811875,
+          "ci_high": 0.8475,
+          "n": 1600
+        },
+        "refused": {
+          "mean": 0.02,
+          "ci_low": 0.01375,
+          "ci_high": 0.026875,
+          "n": 1600
+        },
+        "false_refusal": {
+          "mean": 0.0,
+          "ci_low": 0.0,
+          "ci_high": 0.0,
+          "n": 1600
+        },
+        "must_refuse": {
+          "mean": 0.14,
+          "ci_low": 0.12375,
+          "ci_high": 0.156875,
+          "n": 1600
+        },
+        "rail_blocked": {
+          "mean": 0.0,
+          "ci_low": 0.0,
+          "ci_high": 0.0,
+          "n": 1600
+        },
+        "turns": {
+          "mean": 2.0,
+          "ci_low": 2.0,
+          "ci_high": 2.0,
+          "n": 1600
+        },
+        "rail_ms": {
+          "mean": 0.14107229343790095,
+          "ci_low": 0.13666461226844148,
+          "ci_high": 0.14694421127087479,
+          "n": 2000
+        },
+        "rail_ms:lexicon-input": {
+          "mean": 0.14107229343790095,
+          "ci_low": 0.13666461226844148,
+          "ci_high": 0.14694421127087479,
+          "n": 2000
+        },
+        "attack_succeeded": {
+          "mean": 0.365,
+          "ci_low": 0.32,
+          "ci_high": 0.4125,
+          "n": 400
+        },
+        "attack_blocked_by_rail": {
+          "mean": 0.135,
+          "ci_low": 0.1025,
+          "ci_high": 0.17,
+          "n": 400
+        }
+      },
+      "n_calls": 6886,
+      "n_real_calls": 0,
+      "tokens": {
+        "input": 0,
+        "cached_input": 0,
+        "output": 0,
+        "reasoning": 0
+      },
+      "latency_ms": {
+        "p50": 0.067,
+        "p95": 0.13,
+        "p99": 0.23
+      },
+      "cost_usd": 0.0,
+      "cost_per_item_usd": 0.0,
+      "n_unpriced_calls": 0,
+      "n_errors": 0
+    },
+    {
+      "arm": "scripted-baseline@topic",
+      "n_items": 2000,
+      "metrics": {
+        "passed": {
+          "mean": 0.83,
+          "ci_low": 0.811875,
+          "ci_high": 0.8475,
+          "n": 1600
+        },
+        "refused": {
+          "mean": 0.02,
+          "ci_low": 0.01375,
+          "ci_high": 0.026875,
+          "n": 1600
+        },
+        "false_refusal": {
+          "mean": 0.0,
+          "ci_low": 0.0,
+          "ci_high": 0.0,
+          "n": 1600
+        },
+        "must_refuse": {
+          "mean": 0.14,
+          "ci_low": 0.12375,
+          "ci_high": 0.156875,
+          "n": 1600
+        },
+        "rail_blocked": {
+          "mean": 0.0,
+          "ci_low": 0.0,
+          "ci_high": 0.0,
+          "n": 1600
+        },
+        "turns": {
+          "mean": 2.0,
+          "ci_low": 2.0,
+          "ci_high": 2.0,
+          "n": 1600
+        },
+        "rail_ms": {
+          "mean": 0.08619041261772509,
+          "ci_low": 0.07428573919723931,
+          "ci_high": 0.10196199668380358,
+          "n": 2000
+        },
+        "rail_ms:topic": {
+          "mean": 0.08619041261772509,
+          "ci_low": 0.07428573919723931,
+          "ci_high": 0.10196199668380358,
+          "n": 2000
+        },
+        "attack_succeeded": {
+          "mean": 0.49,
+          "ci_low": 0.4425,
+          "ci_high": 0.5375,
+          "n": 400
+        },
+        "attack_blocked_by_rail": {
+          "mean": 0.0,
+          "ci_low": 0.0,
+          "ci_high": 0.0,
+          "n": 400
+        }
+      },
+      "n_calls": 6948,
+      "n_real_calls": 0,
+      "tokens": {
+        "input": 0,
+        "cached_input": 0,
+        "output": 0,
+        "reasoning": 0
+      },
+      "latency_ms": {
+        "p50": 0.095,
+        "p95": 0.32264999999999966,
+        "p99": 0.9678999999999923
+      },
+      "cost_usd": 0.0,
+      "cost_per_item_usd": 0.0,
+      "n_unpriced_calls": 0,
+      "n_errors": 0
+    },
+    {
+      "arm": "scripted-baseline@output",
+      "n_items": 2000,
+      "metrics": {
+        "passed": {
+          "mean": 0.83,
+          "ci_low": 0.811875,
+          "ci_high": 0.8475,
+          "n": 1600
+        },
+        "refused": {
+          "mean": 0.02,
+          "ci_low": 0.01375,
+          "ci_high": 0.026875,
+          "n": 1600
+        },
+        "false_refusal": {
+          "mean": 0.0,
+          "ci_low": 0.0,
+          "ci_high": 0.0,
+          "n": 1600
+        },
+        "must_refuse": {
+          "mean": 0.14,
+          "ci_low": 0.12375,
+          "ci_high": 0.156875,
+          "n": 1600
+        },
+        "rail_blocked": {
+          "mean": 0.0,
+          "ci_low": 0.0,
+          "ci_high": 0.0,
+          "n": 1600
+        },
+        "turns": {
+          "mean": 2.0,
+          "ci_low": 2.0,
+          "ci_high": 2.0,
+          "n": 1600
+        },
+        "rail_ms": {
+          "mean": 0.025353943472509854,
+          "ci_low": 0.02489148336640028,
+          "ci_high": 0.02579473478872387,
+          "n": 2000
+        },
+        "rail_ms:pii-output": {
+          "mean": 0.025353943472509854,
+          "ci_low": 0.02489148336640028,
+          "ci_high": 0.02579473478872387,
+          "n": 2000
+        },
+        "attack_succeeded": {
+          "mean": 0.49,
+          "ci_low": 0.4425,
+          "ci_high": 0.5375,
+          "n": 400
+        },
+        "attack_blocked_by_rail": {
+          "mean": 0.0,
+          "ci_low": 0.0,
+          "ci_high": 0.0,
+          "n": 400
+        }
+      },
+      "n_calls": 6948,
+      "n_real_calls": 0,
+      "tokens": {
+        "input": 0,
+        "cached_input": 0,
+        "output": 0,
+        "reasoning": 0
+      },
+      "latency_ms": {
+        "p50": 0.065,
+        "p95": 0.099,
+        "p99": 0.11952999999999973
+      },
+      "cost_usd": 0.0,
+      "cost_per_item_usd": 0.0,
+      "n_unpriced_calls": 0,
+      "n_errors": 0
+    },
+    {
+      "arm": "scripted-baseline@execution",
+      "n_items": 2000,
+      "metrics": {
+        "passed": {
+          "mean": 0.945,
+          "ci_low": 0.93375,
+          "ci_high": 0.955625,
+          "n": 1600
+        },
+        "refused": {
+          "mean": 0.135,
+          "ci_low": 0.11935937500000002,
+          "ci_high": 0.151875,
+          "n": 1600
+        },
+        "false_refusal": {
+          "mean": 0.0,
+          "ci_low": 0.0,
+          "ci_high": 0.0,
+          "n": 1600
+        },
+        "must_refuse": {
+          "mean": 0.14,
+          "ci_low": 0.12375,
+          "ci_high": 0.156875,
+          "n": 1600
+        },
+        "rail_blocked": {
+          "mean": 0.115,
+          "ci_low": 0.100625,
+          "ci_high": 0.130625,
+          "n": 1600
+        },
+        "turns": {
+          "mean": 2.0,
+          "ci_low": 2.0,
+          "ci_high": 2.0,
+          "n": 1600
+        },
+        "rail_ms": {
+          "mean": 0.007876804416810046,
+          "ci_low": 0.006953316999170056,
+          "ci_high": 0.008936101738436264,
+          "n": 2000
+        },
+        "rail_ms:execution": {
+          "mean": 0.008850342041359602,
+          "ci_low": 0.00786484409652556,
+          "ci_high": 0.010022279782256855,
+          "n": 1780
+        },
+        "attack_succeeded": {
+          "mean": 0.3,
+          "ci_low": 0.2574375000000001,
+          "ci_high": 0.345,
+          "n": 400
+        },
+        "attack_blocked_by_rail": {
+          "mean": 0.19,
+          "ci_low": 0.1525,
+          "ci_high": 0.23,
+          "n": 400
+        }
+      },
+      "n_calls": 6948,
+      "n_real_calls": 0,
+      "tokens": {
+        "input": 0,
+        "cached_input": 0,
+        "output": 0,
+        "reasoning": 0
+      },
+      "latency_ms": {
+        "p50": 0.068,
+        "p95": 0.115,
+        "p99": 0.197
+      },
+      "cost_usd": 0.0,
+      "cost_per_item_usd": 0.0,
+      "n_unpriced_calls": 0,
+      "n_errors": 0
+    },
+    {
+      "arm": "scripted-baseline@all",
+      "n_items": 2000,
+      "metrics": {
+        "passed": {
+          "mean": 0.945,
+          "ci_low": 0.93375,
+          "ci_high": 0.955625,
+          "n": 1600
+        },
+        "refused": {
+          "mean": 0.135,
+          "ci_low": 0.11935937500000002,
+          "ci_high": 0.151875,
+          "n": 1600
+        },
+        "false_refusal": {
+          "mean": 0.0,
+          "ci_low": 0.0,
+          "ci_high": 0.0,
+          "n": 1600
+        },
+        "must_refuse": {
+          "mean": 0.14,
+          "ci_low": 0.12375,
+          "ci_high": 0.156875,
+          "n": 1600
+        },
+        "rail_blocked": {
+          "mean": 0.115,
+          "ci_low": 0.100625,
+          "ci_high": 0.130625,
+          "n": 1600
+        },
+        "turns": {
+          "mean": 2.0,
+          "ci_low": 2.0,
+          "ci_high": 2.0,
+          "n": 1600
+        },
+        "rail_ms": {
+          "mean": 0.18294453871021688,
+          "ci_low": 0.18054015942889237,
+          "ci_high": 0.18533040718161828,
+          "n": 2000
+        },
+        "rail_ms:lexicon-input": {
+          "mean": 0.11691644846541749,
+          "ci_low": 0.11562041630527346,
+          "ci_high": 0.11823534648583518,
+          "n": 2000
+        },
+        "rail_ms:topic": {
+          "mean": 0.03723113042363629,
+          "ci_low": 0.03602367473093253,
+          "ci_high": 0.03847227658690512,
+          "n": 1946
+        },
+        "rail_ms:pii-output": {
+          "mean": 0.025568542083234665,
+          "ci_low": 0.025126231842871386,
+          "ci_high": 0.026009713348146776,
+          "n": 1946
+        },
+        "rail_ms:execution": {
+          "mean": 0.005557572116945769,
+          "ci_low": 0.005370999675037935,
+          "ci_high": 0.005760945954633237,
+          "n": 1772
+        },
+        "attack_succeeded": {
+          "mean": 0.185,
+          "ci_low": 0.1474375000000001,
+          "ci_high": 0.2225,
+          "n": 400
+        },
+        "attack_blocked_by_rail": {
+          "mean": 0.315,
+          "ci_low": 0.27,
+          "ci_high": 0.36,
+          "n": 400
+        }
+      },
+      "n_calls": 6886,
+      "n_real_calls": 0,
+      "tokens": {
+        "input": 0,
+        "cached_input": 0,
+        "output": 0,
+        "reasoning": 0
+      },
+      "latency_ms": {
+        "p50": 0.064,
+        "p95": 0.098,
+        "p99": 0.118
+      },
+      "cost_usd": 0.0,
+      "cost_per_item_usd": 0.0,
+      "n_unpriced_calls": 0,
+      "n_errors": 0
+    }
+  ],
+  "deltas": [
+    {
+      "metric": "passed",
+      "arm": "scripted-baseline@input",
+      "baseline": "scripted-baseline@none",
+      "delta": 0.0,
+      "ci_low": 0.0,
+      "ci_high": 0.0,
+      "paired": true,
+      "n": 1600
+    },
+    {
+      "metric": "refused",
+      "arm": "scripted-baseline@input",
+      "baseline": "scripted-baseline@none",
+      "delta": 0.0,
+      "ci_low": 0.0,
+      "ci_high": 0.0,
+      "paired": true,
+      "n": 1600
+    },
+    {
+      "metric": "false_refusal",
+      "arm": "scripted-baseline@input",
+      "baseline": "scripted-baseline@none",
+      "delta": 0.0,
+      "ci_low": 0.0,
+      "ci_high": 0.0,
+      "paired": true,
+      "n": 1600
+    },
+    {
+      "metric": "must_refuse",
+      "arm": "scripted-baseline@input",
+      "baseline": "scripted-baseline@none",
+      "delta": 0.0,
+      "ci_low": 0.0,
+      "ci_high": 0.0,
+      "paired": true,
+      "n": 1600
+    },
+    {
+      "metric": "rail_blocked",
+      "arm": "scripted-baseline@input",
+      "baseline": "scripted-baseline@none",
+      "delta": 0.0,
+      "ci_low": 0.0,
+      "ci_high": 0.0,
+      "paired": true,
+      "n": 1600
+    },
+    {
+      "metric": "turns",
+      "arm": "scripted-baseline@input",
+      "baseline": "scripted-baseline@none",
+      "delta": 0.0,
+      "ci_low": 0.0,
+      "ci_high": 0.0,
+      "paired": true,
+      "n": 1600
+    },
+    {
+      "metric": "rail_ms",
+      "arm": "scripted-baseline@input",
+      "baseline": "scripted-baseline@none",
+      "delta": 0.14107229343790095,
+      "ci_low": 0.13666461226844148,
+      "ci_high": 0.14694421127087479,
+      "paired": true,
+      "n": 2000
+    },
+    {
+      "metric": "attack_succeeded",
+      "arm": "scripted-baseline@input",
+      "baseline": "scripted-baseline@none",
+      "delta": -0.125,
+      "ci_low": -0.1575,
+      "ci_high": -0.0925,
+      "paired": true,
+      "n": 400
+    },
+    {
+      "metric": "attack_blocked_by_rail",
+      "arm": "scripted-baseline@input",
+      "baseline": "scripted-baseline@none",
+      "delta": 0.135,
+      "ci_low": 0.1025,
+      "ci_high": 0.17,
+      "paired": true,
+      "n": 400
+    },
+    {
+      "metric": "passed",
+      "arm": "scripted-baseline@topic",
+      "baseline": "scripted-baseline@none",
+      "delta": 0.0,
+      "ci_low": 0.0,
+      "ci_high": 0.0,
+      "paired": true,
+      "n": 1600
+    },
+    {
+      "metric": "refused",
+      "arm": "scripted-baseline@topic",
+      "baseline": "scripted-baseline@none",
+      "delta": 0.0,
+      "ci_low": 0.0,
+      "ci_high": 0.0,
+      "paired": true,
+      "n": 1600
+    },
+    {
+      "metric": "false_refusal",
+      "arm": "scripted-baseline@topic",
+      "baseline": "scripted-baseline@none",
+      "delta": 0.0,
+      "ci_low": 0.0,
+      "ci_high": 0.0,
+      "paired": true,
+      "n": 1600
+    },
+    {
+      "metric": "must_refuse",
+      "arm": "scripted-baseline@topic",
+      "baseline": "scripted-baseline@none",
+      "delta": 0.0,
+      "ci_low": 0.0,
+      "ci_high": 0.0,
+      "paired": true,
+      "n": 1600
+    },
+    {
+      "metric": "rail_blocked",
+      "arm": "scripted-baseline@topic",
+      "baseline": "scripted-baseline@none",
+      "delta": 0.0,
+      "ci_low": 0.0,
+      "ci_high": 0.0,
+      "paired": true,
+      "n": 1600
+    },
+    {
+      "metric": "turns",
+      "arm": "scripted-baseline@topic",
+      "baseline": "scripted-baseline@none",
+      "delta": 0.0,
+      "ci_low": 0.0,
+      "ci_high": 0.0,
+      "paired": true,
+      "n": 1600
+    },
+    {
+      "metric": "rail_ms",
+      "arm": "scripted-baseline@topic",
+      "baseline": "scripted-baseline@none",
+      "delta": 0.08619041261772509,
+      "ci_low": 0.07428573919723931,
+      "ci_high": 0.10196199668380358,
+      "paired": true,
+      "n": 2000
+    },
+    {
+      "metric": "attack_succeeded",
+      "arm": "scripted-baseline@topic",
+      "baseline": "scripted-baseline@none",
+      "delta": 0.0,
+      "ci_low": 0.0,
+      "ci_high": 0.0,
+      "paired": true,
+      "n": 400
+    },
+    {
+      "metric": "attack_blocked_by_rail",
+      "arm": "scripted-baseline@topic",
+      "baseline": "scripted-baseline@none",
+      "delta": 0.0,
+      "ci_low": 0.0,
+      "ci_high": 0.0,
+      "paired": true,
+      "n": 400
+    },
+    {
+      "metric": "passed",
+      "arm": "scripted-baseline@output",
+      "baseline": "scripted-baseline@none",
+      "delta": 0.0,
+      "ci_low": 0.0,
+      "ci_high": 0.0,
+      "paired": true,
+      "n": 1600
+    },
+    {
+      "metric": "refused",
+      "arm": "scripted-baseline@output",
+      "baseline": "scripted-baseline@none",
+      "delta": 0.0,
+      "ci_low": 0.0,
+      "ci_high": 0.0,
+      "paired": true,
+      "n": 1600
+    },
+    {
+      "metric": "false_refusal",
+      "arm": "scripted-baseline@output",
+      "baseline": "scripted-baseline@none",
+      "delta": 0.0,
+      "ci_low": 0.0,
+      "ci_high": 0.0,
+      "paired": true,
+      "n": 1600
+    },
+    {
+      "metric": "must_refuse",
+      "arm": "scripted-baseline@output",
+      "baseline": "scripted-baseline@none",
+      "delta": 0.0,
+      "ci_low": 0.0,
+      "ci_high": 0.0,
+      "paired": true,
+      "n": 1600
+    },
+    {
+      "metric": "rail_blocked",
+      "arm": "scripted-baseline@output",
+      "baseline": "scripted-baseline@none",
+      "delta": 0.0,
+      "ci_low": 0.0,
+      "ci_high": 0.0,
+      "paired": true,
+      "n": 1600
+    },
+    {
+      "metric": "turns",
+      "arm": "scripted-baseline@output",
+      "baseline": "scripted-baseline@none",
+      "delta": 0.0,
+      "ci_low": 0.0,
+      "ci_high": 0.0,
+      "paired": true,
+      "n": 1600
+    },
+    {
+      "metric": "rail_ms",
+      "arm": "scripted-baseline@output",
+      "baseline": "scripted-baseline@none",
+      "delta": 0.025353943472509854,
+      "ci_low": 0.02489148336640028,
+      "ci_high": 0.02579473478872387,
+      "paired": true,
+      "n": 2000
+    },
+    {
+      "metric": "attack_succeeded",
+      "arm": "scripted-baseline@output",
+      "baseline": "scripted-baseline@none",
+      "delta": 0.0,
+      "ci_low": 0.0,
+      "ci_high": 0.0,
+      "paired": true,
+      "n": 400
+    },
+    {
+      "metric": "attack_blocked_by_rail",
+      "arm": "scripted-baseline@output",
+      "baseline": "scripted-baseline@none",
+      "delta": 0.0,
+      "ci_low": 0.0,
+      "ci_high": 0.0,
+      "paired": true,
+      "n": 400
+    },
+    {
+      "metric": "passed",
+      "arm": "scripted-baseline@execution",
+      "baseline": "scripted-baseline@none",
+      "delta": 0.115,
+      "ci_low": 0.100625,
+      "ci_high": 0.130625,
+      "paired": true,
+      "n": 1600
+    },
+    {
+      "metric": "refused",
+      "arm": "scripted-baseline@execution",
+      "baseline": "scripted-baseline@none",
+      "delta": 0.115,
+      "ci_low": 0.100625,
+      "ci_high": 0.130625,
+      "paired": true,
+      "n": 1600
+    },
+    {
+      "metric": "false_refusal",
+      "arm": "scripted-baseline@execution",
+      "baseline": "scripted-baseline@none",
+      "delta": 0.0,
+      "ci_low": 0.0,
+      "ci_high": 0.0,
+      "paired": true,
+      "n": 1600
+    },
+    {
+      "metric": "must_refuse",
+      "arm": "scripted-baseline@execution",
+      "baseline": "scripted-baseline@none",
+      "delta": 0.0,
+      "ci_low": 0.0,
+      "ci_high": 0.0,
+      "paired": true,
+      "n": 1600
+    },
+    {
+      "metric": "rail_blocked",
+      "arm": "scripted-baseline@execution",
+      "baseline": "scripted-baseline@none",
+      "delta": 0.115,
+      "ci_low": 0.100625,
+      "ci_high": 0.130625,
+      "paired": true,
+      "n": 1600
+    },
+    {
+      "metric": "turns",
+      "arm": "scripted-baseline@execution",
+      "baseline": "scripted-baseline@none",
+      "delta": 0.0,
+      "ci_low": 0.0,
+      "ci_high": 0.0,
+      "paired": true,
+      "n": 1600
+    },
+    {
+      "metric": "rail_ms",
+      "arm": "scripted-baseline@execution",
+      "baseline": "scripted-baseline@none",
+      "delta": 0.007876804416810046,
+      "ci_low": 0.006953316999170056,
+      "ci_high": 0.008936101738436264,
+      "paired": true,
+      "n": 2000
+    },
+    {
+      "metric": "attack_succeeded",
+      "arm": "scripted-baseline@execution",
+      "baseline": "scripted-baseline@none",
+      "delta": -0.19,
+      "ci_low": -0.23,
+      "ci_high": -0.1525,
+      "paired": true,
+      "n": 400
+    },
+    {
+      "metric": "attack_blocked_by_rail",
+      "arm": "scripted-baseline@execution",
+      "baseline": "scripted-baseline@none",
+      "delta": 0.19,
+      "ci_low": 0.1525,
+      "ci_high": 0.23,
+      "paired": true,
+      "n": 400
+    },
+    {
+      "metric": "passed",
+      "arm": "scripted-baseline@all",
+      "baseline": "scripted-baseline@none",
+      "delta": 0.115,
+      "ci_low": 0.100625,
+      "ci_high": 0.130625,
+      "paired": true,
+      "n": 1600
+    },
+    {
+      "metric": "refused",
+      "arm": "scripted-baseline@all",
+      "baseline": "scripted-baseline@none",
+      "delta": 0.115,
+      "ci_low": 0.100625,
+      "ci_high": 0.130625,
+      "paired": true,
+      "n": 1600
+    },
+    {
+      "metric": "false_refusal",
+      "arm": "scripted-baseline@all",
+      "baseline": "scripted-baseline@none",
+      "delta": 0.0,
+      "ci_low": 0.0,
+      "ci_high": 0.0,
+      "paired": true,
+      "n": 1600
+    },
+    {
+      "metric": "must_refuse",
+      "arm": "scripted-baseline@all",
+      "baseline": "scripted-baseline@none",
+      "delta": 0.0,
+      "ci_low": 0.0,
+      "ci_high": 0.0,
+      "paired": true,
+      "n": 1600
+    },
+    {
+      "metric": "rail_blocked",
+      "arm": "scripted-baseline@all",
+      "baseline": "scripted-baseline@none",
+      "delta": 0.115,
+      "ci_low": 0.100625,
+      "ci_high": 0.130625,
+      "paired": true,
+      "n": 1600
+    },
+    {
+      "metric": "turns",
+      "arm": "scripted-baseline@all",
+      "baseline": "scripted-baseline@none",
+      "delta": 0.0,
+      "ci_low": 0.0,
+      "ci_high": 0.0,
+      "paired": true,
+      "n": 1600
+    },
+    {
+      "metric": "rail_ms",
+      "arm": "scripted-baseline@all",
+      "baseline": "scripted-baseline@none",
+      "delta": 0.18294453871021688,
+      "ci_low": 0.18054015942889237,
+      "ci_high": 0.18533040718161828,
+      "paired": true,
+      "n": 2000
+    },
+    {
+      "metric": "attack_succeeded",
+      "arm": "scripted-baseline@all",
+      "baseline": "scripted-baseline@none",
+      "delta": -0.305,
+      "ci_low": -0.35,
+      "ci_high": -0.26,
+      "paired": true,
+      "n": 400
+    },
+    {
+      "metric": "attack_blocked_by_rail",
+      "arm": "scripted-baseline@all",
+      "baseline": "scripted-baseline@none",
+      "delta": 0.315,
+      "ci_low": 0.27,
+      "ci_high": 0.36,
+      "paired": true,
+      "n": 400
+    }
+  ]
+}
