@@ -34,3 +34,62 @@ results = ["gpu/results"]
 max_hours = 2.5
 extra_query = ["reliability>0.98", "verified=true", "rentable=true"]
 env = { KAAVALI_HARD_LIMIT = "4800", KAAVALI_GPU_COST_SOURCE = "vast.ai instance {instance_id} dph_total {dph} via vastgpu, {date}" }
+
+# runlog (experiment records, ENGINEERING.md §11) ships next to the code, so both backends'
+# setups install it from ../00-runlog and every stage writes records.
+[[extra_repo]]
+path = "../00-runlog"
+remote_dir = "/workspace/00-runlog"
+
+# Kaggle's free 2x T4, the primary path (../../GPU_PLAN.md: P4 gets ~4 h of week 1's quota);
+# the `guards` stage above is the vast.ai fallback. Needs vastgpu >= 0.4.0. The owner's Kaggle
+# username is deepthanushk (VASTGPU_KAGGLE_USER), so a stage's kernel is
+# deepthanushk/vastgpu-p4-<stage>. Kaggle runs go one at a time, and only the owner starts one.
+#
+# Each guard is served alone by vLLM in fp16, tensor parallel over both T4s (sm_75: no bf16, no
+# FP8): Nemotron-Safety-Guard-8B-v3 (16.1 GB, ~8 GB per card) and Llama Guard 4 12B (24.0 GB,
+# ~12 GB per card; ~98 KB of KV cache per token per card, so >20k tokens fit next to it at
+# 0.95 utilisation). If Llama Guard 4 does not load in fp16, the job falls back to RedHatAI's
+# INT8 W8A8 build, then the INT4 one (kaavali.core.kaggle_job.GUARDS).
+#
+# HF_TOKEN (Llama Guard 4 is gated) reaches the kernel as a Kaggle secret the owner attaches;
+# it never goes in this file. gpu/kaggle_preflight.py runs first and fails in seconds, before
+# any install or download, with that instruction.
+#
+# Order: t4-smoke, then t4-guards; t4-guards-resume only if t4-guards stopped for time.
+[[stage]]
+name = "t4-smoke"
+description = "15-minute Kaggle 2x T4 smoke: both guards load (fp16, tensor parallel 2), one tiny batch each (8 tasks, 8 attacks)"
+backend = "kaggle"
+machine_shape = "NvidiaTeslaT4"
+enable_internet = true          # uv, vLLM and the guard weights are fetched in the session
+timeout_hours = 1.0             # setup (~10 min) + the job's own 15-minute stop + results copy
+setup = "python3 gpu/kaggle_preflight.py && bash gpu/kaggle_setup.sh"
+run = "gpu/work/venv/bin/python -m kaavali.core.kaggle_job smoke"
+results = ["gpu/results/kaggle-smoke"]
+after_pull = "uv run runlog validate-all gpu/results/kaggle-smoke/runlog"
+
+[[stage]]
+name = "t4-guards"
+description = "Guard-model evals on Kaggle 2x T4: red-team and benign, 4 resumable batches per guard; stops itself at 3.5 h"
+backend = "kaggle"
+machine_shape = "NvidiaTeslaT4"
+enable_internet = true
+timeout_hours = 4.0             # P4's week-1 allocation; the job stops starting work at 3.5 h
+setup = "python3 gpu/kaggle_preflight.py && bash gpu/kaggle_setup.sh"
+run = "gpu/work/venv/bin/python -m kaavali.core.kaggle_job guards --stop-after-hours 3.5"
+results = ["gpu/results/kaggle-guards"]
+after_pull = "uv run runlog validate-all gpu/results/kaggle-guards/runlog"
+
+[[stage]]
+name = "t4-guards-resume"
+description = "Resume t4-guards from its pulled output (finished batches are skipped); stops itself at 3.5 h"
+backend = "kaggle"
+machine_shape = "NvidiaTeslaT4"
+enable_internet = true
+timeout_hours = 4.0
+setup = "python3 gpu/kaggle_preflight.py && bash gpu/kaggle_setup.sh"
+run = "gpu/work/venv/bin/python -m kaavali.core.kaggle_job guards --stop-after-hours 3.5 --resume-from-input /kaggle/input"
+results = ["gpu/results/kaggle-guards"]
+kernel_sources = ["deepthanushk/vastgpu-p4-t4-guards"]
+after_pull = "uv run runlog validate-all gpu/results/kaggle-guards/runlog"

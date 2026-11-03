@@ -25,7 +25,13 @@ if ! command -v uv >/dev/null; then
 fi
 
 uv python install 3.12
-uv sync --frozen --no-dev # kaavali and its CLI, in .venv
+# kaavali and its CLI in .venv; with runlog (experiment records) when ../00-runlog was shipped.
+if [[ -f ../00-runlog/pyproject.toml ]]; then
+  uv sync --frozen --no-dev --extra runlog
+else
+  echo "warning: ../00-runlog is missing: runs will write no runlog records" >&2
+  uv sync --frozen --no-dev
+fi
 
 if command -v vllm >/dev/null; then
   echo "vLLM from the image: $(vllm --version)"

@@ -57,3 +57,43 @@ def test_preflight_fails_early_without_hf_token() -> None:
     assert result.returncode == 2
     assert "vastai create env-var HF_TOKEN" in result.stderr
     assert _preflight({"KAAVALI_HARD_LIMIT": "4800", "HF_TOKEN": "x"}).returncode == 0
+
+
+def _kaggle_stages() -> dict[str, dict[str, Any]]:
+    config = tomllib.loads((GPU / "vastai.toml").read_text(encoding="utf-8"))
+    assert {"path": "../00-runlog", "remote_dir": "/workspace/00-runlog"} in config["extra_repo"]
+    return {s["name"]: s for s in config["stage"] if s.get("backend") == "kaggle"}
+
+
+def test_kaggle_stages() -> None:
+    stages = _kaggle_stages()
+    assert set(stages) == {"t4-smoke", "t4-guards", "t4-guards-resume"}
+    for name, stage in stages.items():
+        assert stage["machine_shape"] == "NvidiaTeslaT4" and stage["enable_internet"] is True
+        assert stage["setup"].startswith("python3 gpu/kaggle_preflight.py && ")  # before installs
+        assert "runlog validate-all" in stage["after_pull"]
+        if name == "t4-smoke":
+            assert stage["timeout_hours"] <= 1.0 and stage["run"].endswith("kaggle_job smoke")
+        else:
+            stop = float(stage["run"].split("--stop-after-hours ")[1].split()[0])
+            assert stop + 0.5 <= stage["timeout_hours"] <= 4.0  # setup and copy fit after it
+    resume = stages["t4-guards-resume"]
+    assert resume["kernel_sources"] == ["deepthanushk/vastgpu-p4-t4-guards"]
+    assert "--resume-from-input /kaggle/input" in resume["run"]
+
+
+def test_preflight_message_matches_the_job_and_fails_without_a_token() -> None:
+    from kaavali.core.kaggle_job import HF_TOKEN_MISSING
+
+    source = (GPU / "kaggle_preflight.py").read_text(encoding="utf-8")
+    namespace: dict[str, Any] = {}
+    exec(source.split("def has_token")[0], namespace)  # the module's constants only
+    assert namespace["HF_TOKEN_MISSING"] == HF_TOKEN_MISSING
+    result = subprocess.run(
+        ["python3", "-I", str(GPU / "kaggle_preflight.py")],
+        env={"PATH": os.environ["PATH"]},
+        capture_output=True,
+        text=True,
+        check=False,
+    )
+    assert result.returncode == 2 and "Add-ons > Secrets" in result.stderr

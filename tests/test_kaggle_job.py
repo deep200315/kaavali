@@ -204,3 +204,18 @@ def test_every_build_is_fp16_tensor_parallel_two() -> None:
             args = build.args
             assert args[args.index("--dtype") + 1] == "half"
             assert args[args.index("--tensor-parallel-size") + 1] == "2"
+
+
+def test_resume_restores_the_furthest_earlier_progress(tmp_path: Path) -> None:
+    search = tmp_path / "input"
+    for kernel, done in (("old", ["b0"]), ("newer", ["b0", "b1", "b2"])):
+        folder = search / kernel / "gpu" / "results" / "kaggle-guards"
+        folder.mkdir(parents=True)
+        progress = kj.Progress(done={"nemotron-safety-guard": done})
+        progress.save(folder / "progress.json")
+        (folder / "marker.txt").write_text(kernel)
+    results = tmp_path / "work" / "kaggle-guards"
+    restored = kj.restore_progress(results, search)
+    assert restored is not None and restored.parts[-4] == "newer"
+    assert (results / "marker.txt").read_text() == "newer"
+    assert kj.restore_progress(results, search) is None  # never overwrites existing progress

@@ -9,6 +9,10 @@ The job stops starting work before the session limit and always leaves valid par
 
     python -m kaavali.core.kaggle_job smoke    # ~15 min: both guards load, one tiny batch each
     python -m kaavali.core.kaggle_job guards   # the full evals; rerun the same way to resume
+
+On Kaggle (gpu/vastai.toml stages t4-*), a later session starts empty, so `--resume-from-input`
+first restores the furthest earlier progress found under /kaggle/input (the earlier kernel's
+output, mounted through the stage's kernel_sources).
 """
 
 import argparse
@@ -345,6 +349,26 @@ class VllmLauncher:
             return 124
 
 
+def restore_progress(results: Path, search: Path) -> Path | None:
+    """Copy the earlier results folder of the same stage (the one holding the most finished
+    batches) found under `search` into `results`, unless `results` already has progress."""
+    if (results / "progress.json").exists() or not search.is_dir():
+        return None
+
+    def finished(path: Path) -> int:  # unpacked archives keep no useful file times
+        progress = Progress.model_validate_json(path.read_text(encoding="utf-8"))
+        return sum(len(names) for names in progress.done.values())
+
+    found = sorted(
+        (p for p in search.rglob("progress.json") if p.parent.name == results.name),
+        key=finished,
+    )
+    if not found:
+        return None
+    shutil.copytree(found[-1].parent, results, dirs_exist_ok=True)
+    return found[-1].parent
+
+
 def _combine(results: Path) -> Callable[[str, list[Path]], None]:
     def combine(guard: str, folders: list[Path]) -> None:
         write_artifacts(combine_runs(folders), results / guard / "combined")
@@ -356,10 +380,19 @@ def main(argv: list[str] | None = None) -> int:
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("mode", choices=["smoke", "guards"])
     parser.add_argument("--results", type=Path, default=None)
-    parser.add_argument("--hf-home", type=Path, default=Path("/kaggle/tmp/hf"))
+    parser.add_argument("--hf-home", type=Path, default=Path("gpu/work/hf"))
+    parser.add_argument(
+        "--stop-after-hours", type=float, default=None, help="stop starting work after this"
+    )
+    parser.add_argument("--resume-from-input", type=Path, default=None)
     args = parser.parse_args(argv)
-    results = args.results or Path(f"/kaggle/working/results/kaggle-{args.mode}")
+    results = args.results or Path(f"gpu/results/kaggle-{args.mode}")
     settings = job_settings(args.mode, results)
+    if args.stop_after_hours is not None:
+        settings = settings.model_copy(update={"stop_after_s": args.stop_after_hours * 3600})
+    if args.resume_from_input is not None:
+        restored = restore_progress(results, args.resume_from_input)
+        print(f"resumed from {restored}" if restored else "nothing to resume", file=sys.stderr)
     outcome = run_job(settings, VllmLauncher(settings, args.hf_home), combine=_combine(results))
     print(f"{outcome.status}: {outcome.message}".rstrip(": "), file=sys.stderr)
     print(outcome.progress.model_dump_json(indent=2))

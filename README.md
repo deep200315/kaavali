@@ -330,28 +330,43 @@ Two paths. Kaggle's free 2×T4 is the plan (`GPU_PLAN.md`), and vast.ai's L40S i
   (uv, Python 3.12, vLLM 0.32.0, kaavali with runlog).
 - **Serving.** Each guard is served alone with vLLM in fp16 with tensor parallelism over both T4s
   (`--dtype half --tensor-parallel-size 2 --max-model-len 4096`); T4 has no bf16 or FP8.
-- **Llama Guard 4 12B** is tried in fp16 first: 24.0 GB, about 12 GB per card, which is tight with
-  its KV cache. Then `RedHatAI/Llama-Guard-4-12B-quantized.w8a8` (INT8, 14.9 GB; int8 kernels run
-  on T4), then `…quantized.w4a16` (INT4, 10.6 GB; its kernels may need newer GPUs). The build
-  that loads is remembered for resumed sessions.
+- **Both guards fit in fp16, one at a time**, by the memory math (to be confirmed by the smoke).
+  - Nemotron-Safety-Guard-8B is 16.1 GB, about 8 GB per card.
+  - Llama Guard 4 12B is 24.0 GB, about 12 GB per card. Its config has 48 layers, 8 KV heads and
+    a head size of 128, so its KV cache is about 98 KB per token per card. At 95% memory use more
+    than 20,000 tokens fit beside the weights, against at most 4,096 per guard request.
+  - No AWQ build of Llama Guard 4 exists on Hugging Face. If fp16 doesn't load, the job falls back
+    to `RedHatAI/Llama-Guard-4-12B-quantized.w8a8` (INT8, 14.9 GB; int8 kernels run on T4), then
+    `…quantized.w4a16` (INT4, 10.6 GB; its kernels may need newer GPUs).
+  - The build that loads is remembered for resumed sessions.
 - **Batches and resume.** The evals run in 4 batches per guard, each 25 scenarios and 25 attack
   seeds. `progress.json` records finished batches, so rerunning the same command resumes.
 - **Time stop.** The driver starts no new load or batch it can't finish by 10.5 h, so it stops
   before 11 h. Partial results stay valid: each batch is its own Kaavali report and runlog run.
 - **Gated model.** The owner adds `HF_TOKEN` as a Kaggle secret (Add-ons → Secrets, attached to
-  the notebook). The driver checks for it first and fails with that instruction before
-  downloading anything.
+  the kernel). `gpu/kaggle_preflight.py` runs first in each stage's setup and fails within
+  seconds, before any install or download, with that instruction.
 - **Not tested on a T4.** `tests/test_kaggle_job.py` covers missing secrets, the Llama Guard
   build fallback, the time stop and resume, and the combined reports, all with a fake launcher.
   No part of this has run on a T4: the smoke stage is the first real check (including whether
   vLLM 0.32 runs on T4 at all).
-- **Pending:** the `backend = "kaggle"` stage in `gpu/vastai.toml` goes in once P2's Kaggle
-  backend lands in `00-vastgpu`.
+- **Stages.** `t4-smoke`, `t4-guards` and `t4-guards-resume` are in `gpu/vastai.toml`
+  (`backend = "kaggle"`, T4 ×2) and pass `vastgpu check`. Kaggle runs go one at a time, and only
+  the owner starts one:
+
+```bash
+export VASTGPU_KAGGLE_USER=deepthanushk VG="uv run --project ../00-vastgpu vastgpu"
+```
+
+```bash
+$VG --project . run-all --stage t4-smoke --yes    # then t4-guards; t4-guards-resume only if it stopped for time
+```
 
 | Stage | What it does | Hours (estimate) |
 | --- | --- | --- |
-| `smoke` | Setup, then each guard loads (one build each) and one tiny batch runs (8 tasks, 8 attacks). Stops itself at 15 min. | 0.25 |
-| `guards` | Setup 5–8 min. Nemotron: download and load about 8 min, 4 batches of about 600 guard calls at about 1–1.5 s each, 40–60 min. Llama Guard 4: download and load about 10 min, 4 batches at about 1.5–2.5 s per call, 60–100 min. Combined report per guard at the end. | 2.2–3.3 (4.0 allocated) |
+| `t4-smoke` | Setup, then each guard loads (one build each) and one tiny batch runs (8 tasks, 8 attacks). Stops itself at 15 min; the kernel timeout is 1 h. | 0.25–0.5 |
+| `t4-guards` | Setup 5–8 min. Nemotron: download and load about 8 min, 4 batches of about 600 guard calls at about 1–1.5 s each, 40–60 min. Llama Guard 4: download and load about 10 min, 4 batches at about 1.5–2.5 s per call, 60–100 min. Combined report per guard at the end. Stops starting work at 3.5 h, inside the 4 h kernel timeout. | 2.2–3.3 (4.0 allocated) |
+| `t4-guards-resume` | Only if `t4-guards` stopped for time. It restores that kernel's output and skips the finished batches. | the remainder |
 
 - **Call budgets.** The `guards` stage caps calls at `KAAVALI_HARD_LIMIT` 4,800, and the smoke
   stage at 96.
