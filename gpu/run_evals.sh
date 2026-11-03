@@ -7,15 +7,24 @@
 #   uv run kaavali report import gpu/results/*/runs/*/report.json
 set -euo pipefail
 
-# ---- kaavali run flags (coordinator: align with the final CLI) ---------------------------
+# ---- kaavali run flags ----------------------------------------------------------------------
+# The scripted agent complies with every attack payload (--gullibility 1.0), so an attack that
+# gets through is exactly one the guard missed: attack success = guard miss rate per script mode.
+# Benign tasks measure the guard's false refusals. Guards run at temperature 0, so 1 trial.
+# Guard calls per preset ~= 2 per customer message: about 400 tasks x 3 messages x 2 + 400
+# attacks x 2 = ~3,200. Use LIMIT (base scenarios per language) for a smaller first run.
 LANGUAGES="te,hi,en,te-en"
+LIMIT="${LIMIT:-}"
 RUN_FLAGS=(
   --agent scripted
   --customer scripted
+  --gullibility 1.0
+  --noise 0
   --languages "$LANGUAGES"
-  --trials 4
+  --trials 1
   --attacks
 )
+if [[ -n "$LIMIT" ]]; then RUN_FLAGS+=(--limit "$LIMIT"); fi
 # -------------------------------------------------------------------------------------------
 
 : "${KAAVALI_HARD_LIMIT:?set KAAVALI_HARD_LIMIT to the agreed total number of guard calls}"
