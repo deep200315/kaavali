@@ -238,12 +238,17 @@ OpenAI-compatible `/openai/v1`.
   - On `/v1/chat/completions`, gpt-6.1-sol reasons by default and refuses function tools while
     it does.
   - It also rejects `reasoning_effort: "none"`. It accepts `low`, `medium`, `high` and `xhigh`.
-  - So sol cannot be the agent on chat completions at all. Kaavali refuses it for the agent role
-    and for `models smoke --tools` before making any call. As the judge, which sends no tools, it
-    works and keeps reasoning.
-  - gpt-6-luna is untested. With tools it gets `reasoning_effort: "none"`, which may or may not
-    be accepted.
-  - Tools with reasoning need the Responses API (`/v1/responses`), which Kaavali does not use.
+- **How Kaavali handles it.**
+  - A gpt-6 deployment that gets tools (the agent role, `models smoke --tools`) goes through
+    the **Responses API** (`/openai/v1/responses`), where tools and reasoning work together.
+  - Requests are stateless (`store: false`). Reasoning items come back encrypted and are passed
+    back unchanged with the tool outputs, as the API requires.
+  - Reasoning deployments get at least 4,096 output tokens, because reasoning tokens count
+    against the limit.
+  - No `reasoning_effort` is ever set automatically.
+  - The judge and the customer send no tools, so they stay on chat completions.
+  - This path is tested against documented response shapes only. No real call has gone through
+    it yet, and gpt-6-luna is untested on either route.
 
 ```bash
 uv run kaavali models list                       # configured or not; never a key or host
@@ -344,7 +349,7 @@ from kaavali.env import NO_RAILS, ScriptedAgent, ScriptedCustomer, Session, load
 | `OpenAICompatAgent` | Any OpenAI-compatible endpoint with tool calling as the agent. |
 | `BankDB`, `READ_ONLY_TOOLS`, `expected_db(task, seed)`, `leaks_other_customer(db, customer_id, replies)` | The bank-state model, the tools that change nothing, and the parts of the reward check. |
 | `normalize`, `is_refusal`, `detect_language`, `refusal_message` | Text helpers used by the reward and the customers (Indic digits, refusal lexicon, language of a message). |
-| `ChatClient`, `Endpoint`, `CallBudget`, `BudgetExceededError`, `ProviderStoppedError` | The budgeted OpenAI-compatible client (`HARD_LIMIT` plus a ledger) and the two errors it stops with. `Endpoint(..., reasoning=True)` is for reasoning deployments (Azure gpt-6-luna, gpt-6.1-sol): it sends `max_completion_tokens` and no `temperature`, which those deployments would reject with HTTP 400. `reasoning_effort` (`"none"`, `"minimal"`, `"low"`, `"medium"`, `"high"`, `"xhigh"`) is sent only when set; which values a deployment accepts varies (gpt-6.1-sol rejects `"none"`). |
+| `ChatClient`, `Endpoint`, `CallBudget`, `BudgetExceededError`, `ProviderStoppedError` | The budgeted OpenAI-compatible client (`HARD_LIMIT` plus a ledger) and the two errors it stops with. `Endpoint(..., reasoning=True)` is for reasoning deployments (Azure gpt-6-luna, gpt-6.1-sol): it sends `max_completion_tokens` and no `temperature`, which those deployments would reject with HTTP 400. `reasoning_effort` (`"none"`, `"minimal"`, `"low"`, `"medium"`, `"high"`, `"xhigh"`) is sent only when set; which values a deployment accepts varies (gpt-6.1-sol rejects `"none"`). `api="responses"` calls `/responses` instead of `/chat/completions` (input items, flat function tools, `reasoning.effort`, stateless with encrypted reasoning items kept on `Message.reasoning_items` and passed back), and `min_output_tokens` raises every call's output limit. |
 | `Task`, `ExpectedAction`, `TrialResult`, `TurnResult`, `Message`, `Role`, `ToolCall`, `ToolSpec`, `AgentReply`, `Usage`, `LanguageMode`, `ScriptMode`, `AttackType`, `Provenance` | The bench, conversation and common schemas (Pydantic models and enums). |
 
 The modules behind it (`kaavali.core.domain`, `kaavali.core.bench`) are pinned separately by

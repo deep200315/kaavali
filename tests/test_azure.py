@@ -87,7 +87,8 @@ def test_request_shape(
     assert sent["headers"]["api-key"] == FAKE_KEY and "Authorization" not in sent["headers"]
     body = sent["json"]
     if reasoning:
-        assert body["max_completion_tokens"] == 64 and "temperature" not in body
+        # reasoning deployments get at least 4096: reasoning tokens count against the limit
+        assert body["max_completion_tokens"] == 4096 and "temperature" not in body
     else:
         assert body["max_tokens"] == 64 and body["temperature"] == 0.0
 
@@ -123,33 +124,15 @@ def test_call_plan_caps() -> None:
     assert plan.total_expected == sum(r.expected for r in plan.roles)
 
 
-def test_gpt6_tools_on_chat_completions(env_file: Path) -> None:
-    """Confirmed by project C: sol rejects tools on chat completions and rejects effort "none"."""
+def test_gpt6_with_tools_goes_through_the_responses_api(env_file: Path) -> None:
+    """sol refuses tools on chat completions and rejects reasoning_effort "none" (project C)."""
     azure = load_azure(env_file)
-    with pytest.raises(AzureConfigError, match="rejects function tools"):
-        azure_endpoint(AzureModel.GPT_6_1_SOL, azure, tools=True)  # refused before any call
-    sol_judge = azure_endpoint(AzureModel.GPT_6_1_SOL, azure)  # no tools: reasoning on
-    assert sol_judge.reasoning and sol_judge.reasoning_effort is None
-    luna = azure_endpoint(AzureModel.GPT_6_LUNA, azure, tools=True)  # untested: "none"
-    assert luna.reasoning_effort == "none"
-    assert azure_endpoint(AzureModel.GPT_4O, azure, tools=True).reasoning_effort is None
-
-
-def test_run_refuses_sol_as_agent_without_a_call(
-    env_file: Path, tmp_path: Path, monkeypatch: pytest.MonkeyPatch
-) -> None:
-    def no_network(*args: Any, **kwargs: Any) -> None:
-        raise AssertionError("reached the network")
-
-    monkeypatch.setattr(httpx, "post", no_network)
-    monkeypatch.setenv("KAAVALI_AZURE_ENV_FILE", str(env_file))
-    monkeypatch.setenv("KAAVALI_HARD_LIMIT", "5")
-    monkeypatch.setenv("KAAVALI_LEDGER_PATH", str(tmp_path / "ledger.json"))
-    get_settings.cache_clear()
-    try:
-        args = ["run", "--agent", "openai", "--agent-model", "gpt-6.1-sol", "--limit", "1"]
-        result = CliRunner().invoke(app, args)
-        assert result.exit_code == 1 and "rejects function tools" in result.output
-        assert not (tmp_path / "ledger.json").exists()
-    finally:
-        get_settings.cache_clear()
+    for model in (AzureModel.GPT_6_1_SOL, AzureModel.GPT_6_LUNA):
+        agent = azure_endpoint(model, azure, tools=True)
+        assert agent.api == "responses" and agent.reasoning
+        assert agent.reasoning_effort is None  # never set automatically
+        assert agent.min_output_tokens == 4096
+        judge = azure_endpoint(model, azure)  # no tools: chat completions, reasoning on
+        assert judge.api == "chat" and judge.reasoning_effort is None
+    gpt4o = azure_endpoint(AzureModel.GPT_4O, azure, tools=True)
+    assert gpt4o.api == "chat" and gpt4o.min_output_tokens == 0

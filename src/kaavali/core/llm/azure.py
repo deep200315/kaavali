@@ -24,13 +24,13 @@ class AzureModel(StrEnum):
 
 # The gpt-6 family are reasoning models: max_completion_tokens, no temperature.
 REASONING = frozenset({AzureModel.GPT_6_LUNA, AzureModel.GPT_6_1_SOL})
-# Function tools on /v1/chat/completions (confirmed by project C, 2026-11-03):
-# - gpt-6.1-sol reasons by default and then rejects tools (HTTP 400), and it rejects
-#   reasoning_effort "none" too (supported: low, medium, high, xhigh). So it cannot be the
-#   agent here at all; tools with reasoning need /v1/responses, which Kaavali does not speak.
-# - gpt-6-luna is untested: it gets reasoning_effort "none" with tools, which may or may not
-#   be accepted.
-NO_TOOLS_ON_CHAT = frozenset({AzureModel.GPT_6_1_SOL})
+# Function tools (project C, 2026-11-03): on /v1/chat/completions gpt-6.1-sol reasons by
+# default and then rejects tools (HTTP 400), and it also rejects reasoning_effort "none"
+# (supported: low, medium, high, xhigh). So a gpt-6 deployment that gets tools goes through
+# the Responses API instead, where tools and reasoning work together. gpt-6-luna is untested
+# and treated the same. No reasoning_effort is ever set automatically.
+# Reasoning tokens count against the output limit, so reasoning calls get at least this many.
+REASONING_MIN_OUTPUT_TOKENS = 4096
 
 
 class AzureSettings(BaseSettings):
@@ -105,15 +105,9 @@ def azure_endpoint(
 ) -> Endpoint:
     """Checked locally first, so a misconfigured deployment never spends a call.
 
-    `tools=True` for a role that sends function tools (the agent). gpt-6.1-sol is refused
-    then, without a call; gpt-6-luna gets reasoning_effort "none" (untested).
+    `tools=True` for a role that sends function tools (the agent): reasoning deployments then
+    use the Responses API, the route on which Azure's gpt-6 models accept tools.
     """
-    if tools and model in NO_TOOLS_ON_CHAT:
-        raise AzureConfigError(
-            f"{model.value} rejects function tools on /v1/chat/completions (and rejects "
-            "reasoning_effort 'none'); use it as the judge, and deepseek-v4-pro or gpt-4o "
-            "as the agent"
-        )
     base_url, key, deployment = _parts(model, azure)
     if not base_url or not deployment or key is None or not key.get_secret_value():
         raise AzureConfigError(
@@ -127,6 +121,7 @@ def azure_endpoint(
         api_key=key,
         auth="api-key",
         reasoning=model in REASONING,
-        reasoning_effort="none" if tools and model in REASONING else None,
+        api="responses" if tools and model in REASONING else "chat",
+        min_output_tokens=REASONING_MIN_OUTPUT_TOKENS if model in REASONING else 0,
         timeout_s=timeout_s,
     )

@@ -30,6 +30,9 @@ class Message(BaseModel):
     content: str = ""
     tool_calls: list[ToolCall] = Field(default_factory=list)
     tool_call_id: str | None = None
+    # Responses API only: the reasoning items returned with this assistant turn, kept unchanged
+    # so the next request can pass them back (required with tool calls). Empty otherwise.
+    reasoning_items: list[dict[str, JsonValue]] = Field(default_factory=list)
 
 
 class Usage(BaseModel):
