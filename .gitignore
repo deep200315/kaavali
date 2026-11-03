@@ -15,3 +15,5 @@ web/dist/
 runs/
 gpu/logs/
 gpu/.venv-vllm/
+.coverage
+htmlcov/
