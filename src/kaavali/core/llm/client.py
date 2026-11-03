@@ -21,9 +21,9 @@ class Endpoint(BaseModel):
     # Reasoning deployments (e.g. Azure gpt-6-luna, gpt-6.1-sol) reject `max_tokens` and
     # `temperature` with HTTP 400: when True, send `max_completion_tokens` and no temperature.
     reasoning: bool = False
-    # Sent only when set. Azure gpt-6.1-sol reasons by default on /v1/chat/completions and
-    # then rejects function tools with HTTP 400; "none" turns reasoning off so tools work.
-    reasoning_effort: Literal["none", "minimal", "low", "medium", "high"] | None = None
+    # Sent only when set. Accepted values differ by deployment: Azure gpt-6.1-sol takes
+    # low/medium/high/xhigh and rejects "none" (HTTP 400 unsupported_value).
+    reasoning_effort: Literal["none", "minimal", "low", "medium", "high", "xhigh"] | None = None
     timeout_s: float = 60.0
     # USD per 1M tokens, for cost-per-ticket. 0 when self-hosted and not yet priced.
     usd_per_m_prompt: float = Field(default=0.0, ge=0)

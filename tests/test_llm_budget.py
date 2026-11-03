@@ -85,7 +85,7 @@ def test_reasoning_endpoints_send_max_completion_tokens_and_no_temperature(
         assert "max_completion_tokens" not in body
 
 
-@pytest.mark.parametrize("effort", [None, "none", "high"])
+@pytest.mark.parametrize("effort", [None, "none", "high", "xhigh"])
 @pytest.mark.parametrize("reasoning", [False, True])
 def test_reasoning_effort_is_sent_only_when_set(
     tmp_path: Path, monkeypatch: pytest.MonkeyPatch, effort: str | None, reasoning: bool

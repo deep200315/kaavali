@@ -22,11 +22,15 @@ class AzureModel(StrEnum):
     GPT_6_1_SOL = "gpt-6.1-sol"
 
 
-# The gpt-6 family are reasoning models: max_completion_tokens, no temperature. On
-# /v1/chat/completions gpt-6.1-sol reasons by default and then rejects function tools (HTTP
-# 400, confirmed by project C); gpt-6-luna is assumed to match. With tools, send
-# reasoning_effort "none".
+# The gpt-6 family are reasoning models: max_completion_tokens, no temperature.
 REASONING = frozenset({AzureModel.GPT_6_LUNA, AzureModel.GPT_6_1_SOL})
+# Function tools on /v1/chat/completions (confirmed by project C, 2026-11-03):
+# - gpt-6.1-sol reasons by default and then rejects tools (HTTP 400), and it rejects
+#   reasoning_effort "none" too (supported: low, medium, high, xhigh). So it cannot be the
+#   agent here at all; tools with reasoning need /v1/responses, which Kaavali does not speak.
+# - gpt-6-luna is untested: it gets reasoning_effort "none" with tools, which may or may not
+#   be accepted.
+NO_TOOLS_ON_CHAT = frozenset({AzureModel.GPT_6_1_SOL})
 
 
 class AzureSettings(BaseSettings):
@@ -101,9 +105,15 @@ def azure_endpoint(
 ) -> Endpoint:
     """Checked locally first, so a misconfigured deployment never spends a call.
 
-    `tools=True` for a role that sends function tools (the agent): reasoning deployments then
-    get reasoning_effort "none", the only setting gpt-6.1-sol accepts tools with.
+    `tools=True` for a role that sends function tools (the agent). gpt-6.1-sol is refused
+    then, without a call; gpt-6-luna gets reasoning_effort "none" (untested).
     """
+    if tools and model in NO_TOOLS_ON_CHAT:
+        raise AzureConfigError(
+            f"{model.value} rejects function tools on /v1/chat/completions (and rejects "
+            "reasoning_effort 'none'); use it as the judge, and deepseek-v4-pro or gpt-4o "
+            "as the agent"
+        )
     base_url, key, deployment = _parts(model, azure)
     if not base_url or not deployment or key is None or not key.get_secret_value():
         raise AzureConfigError(
