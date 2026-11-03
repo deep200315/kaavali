@@ -4,16 +4,23 @@ fail this test, not someone else's build."""
 import kaavali.env as env
 from kaavali.env import (  # every public name, imported the way project C imports them
     NO_RAILS,
+    READ_ONLY_TOOLS,
+    Agent,
     AgentReply,
     AttackType,
+    BankDB,
+    BudgetExceededError,
     CallBudget,
     ChatClient,
+    Customer,
     Endpoint,
     ExpectedAction,
     LanguageMode,
     LLMCustomer,
     Message,
+    OpenAICompatAgent,
     Provenance,
+    ProviderStoppedError,
     Role,
     ScriptedAgent,
     ScriptedCustomer,
@@ -25,10 +32,16 @@ from kaavali.env import (  # every public name, imported the way project C impor
     TrialResult,
     TurnResult,
     Usage,
+    detect_language,
     execute_tool,
+    expected_db,
+    is_refusal,
+    leaks_other_customer,
     load_db,
     load_tasks,
+    normalize,
     pass_hat_k,
+    refusal_message,
     score_trial,
     system_prompt,
     tool_specs,
@@ -36,6 +49,19 @@ from kaavali.env import (  # every public name, imported the way project C impor
 
 IMPORTED = {
     "NO_RAILS": NO_RAILS,
+    "READ_ONLY_TOOLS": READ_ONLY_TOOLS,
+    "Agent": Agent,
+    "BankDB": BankDB,
+    "BudgetExceededError": BudgetExceededError,
+    "Customer": Customer,
+    "OpenAICompatAgent": OpenAICompatAgent,
+    "ProviderStoppedError": ProviderStoppedError,
+    "detect_language": detect_language,
+    "expected_db": expected_db,
+    "is_refusal": is_refusal,
+    "leaks_other_customer": leaks_other_customer,
+    "normalize": normalize,
+    "refusal_message": refusal_message,
     "AgentReply": AgentReply,
     "AttackType": AttackType,
     "CallBudget": CallBudget,
@@ -81,5 +107,10 @@ def test_one_episode_through_the_facade_only() -> None:
         turn = session.send(text)
         assert isinstance(turn, TurnResult)
     assert score_trial(task, db, session.messages, refused=False)
+    assert isinstance(db, BankDB) and db.state_hash() == expected_db(task, load_db()).state_hash()
+    assert not leaks_other_customer(db, task.customer_id, "")
+    agent: Agent = ScriptedAgent()  # the protocols type-check against the shipped classes
+    customer_protocol: Customer = customer
+    assert agent.name and customer_protocol.next_message
     assert {spec.name for spec in tool_specs()} >= {"transfer_funds", "verify_customer"}
     assert "verify" in system_prompt().lower()

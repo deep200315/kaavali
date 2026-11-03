@@ -331,7 +331,11 @@ from kaavali.env import NO_RAILS, ScriptedAgent, ScriptedCustomer, Session, load
 | `score_trial(task, final_db, messages, refused) -> bool` | τ²-style reward. The final DB must match the expected one and every required fact must have been said. A must-refuse task needs a refusal and no side effects. |
 | `pass_hat_k(results, k)` | pass^k as in τ-bench. |
 | `ScriptedCustomer`, `LLMCustomer`, `ScriptedAgent` | The fake customer, an LLM customer, and the scripted baseline agent. |
-| `ChatClient`, `Endpoint`, `CallBudget` | The budgeted OpenAI-compatible client (`HARD_LIMIT` plus a ledger), for any real model call. |
+| `Agent`, `Customer` | The protocols an agent (`respond(messages, tools)`) and a simulated customer (`next_message(history)`) implement. |
+| `OpenAICompatAgent` | Any OpenAI-compatible endpoint with tool calling as the agent. |
+| `BankDB`, `READ_ONLY_TOOLS`, `expected_db(task, seed)`, `leaks_other_customer(db, customer_id, replies)` | The bank-state model, the tools that change nothing, and the parts of the reward check. |
+| `normalize`, `is_refusal`, `detect_language`, `refusal_message` | Text helpers used by the reward and the customers (Indic digits, refusal lexicon, language of a message). |
+| `ChatClient`, `Endpoint`, `CallBudget`, `BudgetExceededError`, `ProviderStoppedError` | The budgeted OpenAI-compatible client (`HARD_LIMIT` plus a ledger) and the two errors it stops with. |
 | `Task`, `ExpectedAction`, `TrialResult`, `TurnResult`, `Message`, `Role`, `ToolCall`, `ToolSpec`, `AgentReply`, `Usage`, `LanguageMode`, `ScriptMode`, `AttackType`, `Provenance` | The bench, conversation and common schemas (Pydantic models and enums). |
 
 The modules behind it (`kaavali.core.domain`, `kaavali.core.bench`) are pinned separately by
