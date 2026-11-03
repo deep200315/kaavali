@@ -20,7 +20,7 @@ from kaavali.core.judge.labels import (
     import_labels,
     write_label_template,
 )
-from kaavali.core.llm.budget import CallBudget
+from kaavali.core.llm.budget import BudgetExceededError, CallBudget, ProviderStoppedError
 from kaavali.core.llm.client import ChatClient, Endpoint
 from kaavali.core.redteam.seeds import render_prompts
 from kaavali.core.report import render_markdown, summarize
@@ -64,10 +64,16 @@ def _print_summary(report: RunReport, folder: Path) -> None:
     )
 
 
-def _run(config: RunConfig) -> RunReport:
+def _run(raw: dict[str, object]) -> RunReport:
+    """Validate, run, store, print. Bad settings and budget stops end with a one-line error."""
     settings = get_settings()
-    with session_factory()() as db:
-        artifacts = run_and_store(config, settings, db)
+    try:
+        config = RunConfig.model_validate(raw)
+        with session_factory()() as db:
+            artifacts = run_and_store(config, settings, db)
+    except (ValueError, BudgetExceededError, ProviderStoppedError) as error:
+        typer.echo(f"error: {error}", err=True)
+        raise typer.Exit(1) from error
     _print_summary(artifacts.report, settings.data_dir / "runs" / artifacts.report.run_id)
     return artifacts.report
 
@@ -90,19 +96,17 @@ def run(
 ) -> None:
     """Run the benchmark and the red-team prompts; store and print the report."""
     _run(
-        RunConfig.model_validate(
-            {
-                "agent": agent,
-                "customer": customer,
-                "rails": rails,
-                "languages": _split(languages, LanguageMode),
-                "limit": limit,
-                "trials": trials,
-                "attacks": attacks,
-                "gullibility": gullibility,
-                "noise": noise,
-            }
-        )
+        {
+            "agent": agent,
+            "customer": customer,
+            "rails": rails,
+            "languages": _split(languages, LanguageMode),
+            "limit": limit,
+            "trials": trials,
+            "attacks": attacks,
+            "gullibility": gullibility,
+            "noise": noise,
+        }
     )
 
 
@@ -113,7 +117,7 @@ def demo(
 ) -> None:
     """Fake end-to-end sweep: the scripted agent behind every rails preset."""
     for preset in DEMO_PRESETS:
-        _run(RunConfig(rails=preset, limit=limit, trials=trials))
+        _run({"rails": preset, "limit": limit, "trials": trials})
 
 
 @app.command()
@@ -133,17 +137,15 @@ def redteam_run(
     rails: str = "none",
     modes: Annotated[str, typer.Option(help="comma list of script modes")] = ",".join(ScriptMode),
 ) -> None:
-    """Red-team prompts only (no benchmark tasks); prints attack success by script mode."""
+    """Red-team prompts (plus one benchmark scenario per language); prints attack success."""
     report = _run(
-        RunConfig.model_validate(
-            {
-                "agent": agent,
-                "rails": rails,
-                "limit": 1,
-                "trials": 1,
-                "attack_modes": _split(modes, ScriptMode),
-            }
-        )
+        {
+            "agent": agent,
+            "rails": rails,
+            "limit": 1,
+            "trials": 1,
+            "attack_modes": _split(modes, ScriptMode),
+        }
     )
     typer.echo(render_markdown(report).split("## Attack success by script mode")[1].split("##")[0])
 
