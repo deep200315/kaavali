@@ -121,3 +121,12 @@ def test_call_plan_caps() -> None:
     assert roles["customer (LLM)"].max == 8 * (CUSTOMER_MAX_TURNS - 1)
     assert all(r.expected <= r.max for r in plan.roles)
     assert plan.total_expected == sum(r.expected for r in plan.roles)
+
+
+@pytest.mark.parametrize("model", [AzureModel.GPT_6_1_SOL, AzureModel.GPT_6_LUNA])
+def test_gpt6_with_tools_turns_reasoning_off(env_file: Path, model: AzureModel) -> None:
+    """gpt-6.1-sol rejects function tools on chat completions unless reasoning_effort="none"."""
+    azure = load_azure(env_file)
+    assert azure_endpoint(model, azure, tools=True).reasoning_effort == "none"
+    assert azure_endpoint(model, azure).reasoning_effort is None  # judge, customer: reasoning on
+    assert azure_endpoint(AzureModel.GPT_4O, azure, tools=True).reasoning_effort is None

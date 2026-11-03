@@ -22,7 +22,10 @@ class AzureModel(StrEnum):
     GPT_6_1_SOL = "gpt-6.1-sol"
 
 
-# The gpt-6 family are reasoning models: max_completion_tokens, no temperature.
+# The gpt-6 family are reasoning models: max_completion_tokens, no temperature. On
+# /v1/chat/completions gpt-6.1-sol reasons by default and then rejects function tools (HTTP
+# 400, confirmed by project C); gpt-6-luna is assumed to match. With tools, send
+# reasoning_effort "none".
 REASONING = frozenset({AzureModel.GPT_6_LUNA, AzureModel.GPT_6_1_SOL})
 
 
@@ -93,8 +96,14 @@ def status(azure: AzureSettings) -> list[AzureModelStatus]:
     return rows
 
 
-def azure_endpoint(model: AzureModel, azure: AzureSettings, timeout_s: float = 60.0) -> Endpoint:
-    """Checked locally first, so a misconfigured deployment never spends a call."""
+def azure_endpoint(
+    model: AzureModel, azure: AzureSettings, timeout_s: float = 60.0, *, tools: bool = False
+) -> Endpoint:
+    """Checked locally first, so a misconfigured deployment never spends a call.
+
+    `tools=True` for a role that sends function tools (the agent): reasoning deployments then
+    get reasoning_effort "none", the only setting gpt-6.1-sol accepts tools with.
+    """
     base_url, key, deployment = _parts(model, azure)
     if not base_url or not deployment or key is None or not key.get_secret_value():
         raise AzureConfigError(
@@ -108,5 +117,6 @@ def azure_endpoint(model: AzureModel, azure: AzureSettings, timeout_s: float = 6
         api_key=key,
         auth="api-key",
         reasoning=model in REASONING,
+        reasoning_effort="none" if tools and model in REASONING else None,
         timeout_s=timeout_s,
     )

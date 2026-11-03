@@ -471,7 +471,10 @@ def models_smoke(
     settings = get_settings()
     try:
         endpoint = azure_endpoint(
-            AzureModel(model), load_azure(settings.azure_env_file), settings.request_timeout_s
+            AzureModel(model),
+            load_azure(settings.azure_env_file),
+            settings.request_timeout_s,
+            tools=tools,
         )
         client = ChatClient(endpoint, CallBudget(settings.hard_limit, settings.ledger_path))
         reply = client.chat(

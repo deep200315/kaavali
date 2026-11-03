@@ -83,3 +83,29 @@ def test_reasoning_endpoints_send_max_completion_tokens_and_no_temperature(
     else:
         assert body["max_tokens"] == 300 and body["temperature"] == 0.7
         assert "max_completion_tokens" not in body
+
+
+@pytest.mark.parametrize("effort", [None, "none", "high"])
+@pytest.mark.parametrize("reasoning", [False, True])
+def test_reasoning_effort_is_sent_only_when_set(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch, effort: str | None, reasoning: bool
+) -> None:
+    calls: list[dict[str, Any]] = []
+    monkeypatch.setattr(httpx, "post", _fake_post(200, calls))
+    endpoint = Endpoint.model_validate(
+        {"base_url": "http://fake/v1", "model": "m", "reasoning": reasoning,
+         "reasoning_effort": effort}
+    )  # fmt: skip
+    ChatClient(endpoint, CallBudget(1, tmp_path / "ledger.json")).chat(HELLO, purpose="agent")
+    body = calls[0]["json"]
+    if effort is None:
+        assert "reasoning_effort" not in body
+    else:
+        assert body["reasoning_effort"] == effort
+
+
+def test_reasoning_effort_values_are_checked() -> None:
+    with pytest.raises(ValueError):
+        Endpoint.model_validate(
+            {"base_url": "http://x/v1", "model": "m", "reasoning_effort": "max"}
+        )

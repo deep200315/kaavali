@@ -73,7 +73,10 @@ def _client(
 ) -> ChatClient:
     if azure_model is not None:
         endpoint = azure_endpoint(
-            azure_model, load_azure(settings.azure_env_file), settings.request_timeout_s
+            azure_model,
+            load_azure(settings.azure_env_file),
+            settings.request_timeout_s,
+            tools=what == "agent",
         )
     elif not base_url or not model:
         raise ValueError(f"{what} needs KAAVALI_{what.upper()}_BASE_URL and _MODEL to be set")
