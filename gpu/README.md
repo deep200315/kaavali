@@ -26,56 +26,42 @@ on tool calls.
 | Disk | `--disk 80`: about 11 GB image + 40 GB weights + kaavali. It cannot grow later. |
 | Downloads on the instance | about 40 GB of weights, from Hugging Face. |
 
-Renting is the owner's call (see `VASTAI.md`). Once P2's `00-vastgpu/` tool defines its
-`gpu/vastai.toml` schema, this stage gets one; until then, the steps by hand are:
+Renting is the owner's call (see `VASTAI.md`). The stage is `guards` in `gpu/vastai.toml`, run
+with the shared `vastgpu` tool. It rents the instance with a watchdog, ships committed code, runs
+the stage, pulls `gpu/results/` back and destroys the instance:
 
 ```bash
-# On the Mac: ship only committed code
-git archive --format=tar.gz -o /tmp/kaavali.tgz HEAD
+VG="uv run --project ../00-vastgpu vastgpu"
 ```
 
 ```bash
-vastai copy local:/tmp/kaavali.tgz C.<instance_id>:/workspace/kaavali.tgz
-```
-
-On the instance (over SSH; the vast.ai console shows the command for it):
-
-```bash
-mkdir -p /workspace/kaavali && tar -xzf /workspace/kaavali.tgz -C /workspace/kaavali && cd /workspace/kaavali
+$VG --project . check
 ```
 
 ```bash
-bash gpu/setup.sh                 # uv + kaavali into the image; reuses the image's vLLM
+$VG --project . offers --stage guards
 ```
 
 ```bash
-huggingface-cli login             # the owner, once: Llama Guard 4 is gated
+$VG --project . run-all --stage guards --offer <id> --max-dph <$/h> --yes
 ```
 
-```bash
-bash gpu/serve_guards.sh &        # both guards; on an L40S: GUARDS=nemotron-safety-guard, then llama-guard-4
-```
+On the instance, `vastgpu` runs three steps:
+1. `gpu/vast_stage.sh --preflight`, which fails within seconds without `HF_TOKEN`;
+2. `gpu/setup.sh`, which installs kaavali into the image;
+3. `gpu/vast_stage.sh`, which serves each guard, evaluates it and stops it.
 
-```bash
-KAAVALI_HARD_LIMIT=<agreed> bash gpu/run_evals.sh   # same GUARDS selector
-```
-
-Then copy `gpu/results/` back and destroy the instance (stopping still bills storage):
-
-```bash
-vastai copy C.<instance_id>:/workspace/kaavali/gpu/results local:./gpu/results
-```
-
-```bash
-vastai destroy instance <instance_id>
-```
+The owner sets `HF_TOKEN` once with `vastai create env-var HF_TOKEN <token>`, after accepting
+Llama Guard 4's licence. It never goes in a file here. `gpu/results/rental.json` records the
+instance, the real $/h and the image, never a token.
 
 ## The call budget
 
 - `run_evals.sh` refuses to start without `KAAVALI_HARD_LIMIT`. It stops when the agreed number
   of guard calls is used up, and on the first HTTP 401, 403 or 429.
 - The ledger is `gpu/results/llm_ledger.json`, shared by both guards.
-- The full set is about 3,200 guard calls per guard (the script header shows the arithmetic).
+- The full set is at most 2,400 guard calls per guard and 4,800 for both (the stage's
+  `KAAVALI_HARD_LIMIT`; `tests/test_gpu_stage.py` checks it against the data).
   `LIMIT=N` runs N scenarios per language first.
 
 ## Other hosts with Docker

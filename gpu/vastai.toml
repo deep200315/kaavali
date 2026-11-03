@@ -1,0 +1,36 @@
+# Project 4's GPU stage on vast.ai, run with the shared vastgpu tool (../00-vastgpu).
+# Renting an instance costs money: only the owner runs `vastgpu up` / `vastgpu run-all`, or a
+# session after the owner said yes to a specific offer, $/hour and maximum hours.
+#
+# Stage `guards`: serve Nemotron-Safety-Guard-8B-v3 (16.1 GB, public) and Llama Guard 4 12B
+# (24.0 GB, gated) with vLLM inside the pinned public image (no Docker inside the instance),
+# then run Kaavali's guard evals against each (gpu/vast_stage.sh). An 80 GB A100 serves both at
+# once; a 48 GB L40S serves and evaluates them one at a time.
+#
+# Llama Guard 4 is gated: the owner sets HF_TOKEN once with `vastai create env-var HF_TOKEN ...`
+# (it never goes in this file); the stage fails before any download without it.
+#
+# Guard calls: at most 2,400 per guard (800 benchmark customer messages and 400 attacks, each
+# checked on input and output), 4,800 for both. KAAVALI_HARD_LIMIT below is that count; the
+# ledger is gpu/results/llm_ledger.json. tests/test_gpu_stage.py keeps it in sync with the data.
+#
+# max_hours: expected ~1 h (setup 5 min, ~40 GB of weights 10-20 min, two vLLM starts ~10 min,
+# 4,800 short guard calls ~20-30 min) plus a margin; the watchdog destroys the instance at 2.5 h.
+project = "p4"
+remote_dir = "/workspace/04-kaavali"
+
+[[stage]]
+name = "guards"
+description = "Serve Nemotron-Safety-Guard-8B-v3 and Llama Guard 4 12B with vLLM; run Kaavali's guard evals"
+gpu_names = ["L40S", "A100_PCIE", "A100_SXM4"]
+num_gpus = 1
+min_gpu_ram_gb = 45
+min_cuda = 13.0
+disk_gb = 80
+image = "vllm/vllm-openai:v0.32.0"
+setup = "bash gpu/vast_stage.sh --preflight && bash gpu/setup.sh"
+run = "bash gpu/vast_stage.sh"
+results = ["gpu/results"]
+max_hours = 2.5
+extra_query = ["reliability>0.98", "verified=true", "rentable=true"]
+env = { KAAVALI_HARD_LIMIT = "4800", KAAVALI_GPU_COST_SOURCE = "vast.ai instance {instance_id} dph_total {dph} via vastgpu, {date}" }

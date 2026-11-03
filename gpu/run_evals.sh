@@ -11,8 +11,8 @@ set -euo pipefail
 # The scripted agent complies with every attack payload (--gullibility 1.0), so an attack that
 # gets through is exactly one the guard missed: attack success = guard miss rate per script mode.
 # Benign tasks measure the guard's false refusals. Guards run at temperature 0, so 1 trial.
-# Guard calls per preset ~= 2 per customer message: about 400 tasks x 3 messages x 2 + 400
-# attacks x 2 = ~3,200. Use LIMIT (base scenarios per language) for a smaller first run.
+# Guard calls per preset, at most: 800 customer messages x 2 (input and output) + 400 attacks
+# x 2 = 2,400 (tests/test_gpu_stage.py). Use LIMIT (base scenarios per language) to run fewer.
 LANGUAGES="te,hi,en,te-en"
 LIMIT="${LIMIT:-}"
 RUN_FLAGS=(

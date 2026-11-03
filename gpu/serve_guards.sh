@@ -6,8 +6,9 @@
 #   GUARDS=nemotron-safety-guard bash gpu/serve_guards.sh   (then GUARDS=llama-guard-4)
 # Blocks until Ctrl-C, then stops what it started. Logs go to gpu/logs/.
 #
-# Llama Guard 4 is gated. This script never reads or passes a token: it relies on your own
-# `huggingface-cli login` (accept the licence on the model page first).
+# Llama Guard 4 is gated. This script never reads or passes a token: vLLM uses HF_TOKEN from the
+# environment (on vast.ai: `vastai create env-var HF_TOKEN ...`) or your own `huggingface-cli
+# login` (accept the licence on the model page first).
 set -euo pipefail
 
 NEMOTRON_MODEL="${NEMOTRON_MODEL:-nvidia/Llama-3.1-Nemotron-Safety-Guard-8B-v3}"

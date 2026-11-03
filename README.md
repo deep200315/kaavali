@@ -290,39 +290,52 @@ at `KAAVALI_HARD_LIMIT` and reports how many calls it used.
 
 ## GPU stage (the owner's vast.ai machines; not run yet)
 
-- **Image and setup.** The guards run inside the pinned public image `vllm/vllm-openai:v0.32.0`,
-  with no Docker on the instance. `gpu/setup.sh` installs kaavali into it with uv and reuses the
-  image's vLLM.
-- **Hardware.** A100 or H100 80GB serves both guards at once; an L40S serves one at a time
-  (`GUARDS=...`).
-- **Disk and downloads.** `--disk 80`; the instance downloads about 40 GB of weights.
-- **Full steps.** Copying, the gated-model login and destroying the instance are in
-  [`gpu/README.md`](gpu/README.md). `gpu/vastai.toml` for the shared `vastgpu` tool follows once
-  `00-vastgpu/` defines its schema.
+One `vastgpu` stage, `guards`, in [`gpu/vastai.toml`](gpu/vastai.toml). It serves
+Nemotron-Safety-Guard-8B-v3 and Llama Guard 4 12B, then runs Kaavali's guard evals against each.
+
+- **Image and hardware.** It runs in the pinned public image `vllm/vllm-openai:v0.32.0`, with no
+  Docker on the instance. An A100 80GB serves both guards at once; a 48 GB L40S serves and
+  evaluates them one at a time.
+- **Gated model.** The owner sets `HF_TOKEN` once with `vastai create env-var HF_TOKEN ...`. The
+  stage's first step checks for it and fails within seconds, before any download, if it's
+  missing.
+- **Calls.** At most 2,400 guard calls per guard: 800 customer messages and 400 attacks, each
+  checked on input and output. That is 4,800 in total, which is the stage's `KAAVALI_HARD_LIMIT`.
+  These are self-hosted calls, so the only cost is the GPU time.
+
+Renting is the owner's call:
 
 ```bash
-bash gpu/setup.sh            # on the instance
+VG="uv run --project ../00-vastgpu vastgpu"
 ```
 
 ```bash
-bash gpu/serve_guards.sh &   # Nemotron-Safety-Guard-8B-v3 on :8101, Llama Guard 4 on :8102
+$VG --project . offers --stage guards
 ```
 
 ```bash
-KAAVALI_HARD_LIMIT=<agreed> bash gpu/run_evals.sh   # one run per guard model
+$VG --project . run-all --stage guards --offer <id> --max-dph <$/h> --yes
 ```
 
 ```bash
 uv run kaavali report import gpu/results/*/runs/*/report.json   # back on the Mac
 ```
 
+**Cost estimate** (not measured; the real price is recorded from the rented instance):
+
+| | L40S 48GB at $0.54–0.80/h | A100 80GB |
+| --- | --- | --- |
+| Expected, about 1 h | $0.54–0.80 | about 1 h at the live price (`vastgpu offers`) |
+| Maximum: the watchdog ends the stage at `max_hours` 2.5 | $1.35–2.00 | 2.5 h × the rented $/h |
+
+- **Expected runtime.** About 1 hour: setup 5 min, 40 GB of weights 10–20 min, two vLLM starts
+  about 10 min, and 4,800 short guard calls 20–30 min.
+- **Disk.** `--disk 80`.
 - **What the eval measures.** `run_evals.sh` puts the scripted agent at `--gullibility 1.0`. It
   obeys every attack, so attack success equals the guard's miss rate per script mode, and the
   benign tasks give the guard's false refusals.
-- **Call count.** About 3,200 guard calls per guard for the full set; `LIMIT=N` runs a smaller
-  first pass.
-- **Gated models.** Llama Guard 4 is gated on Hugging Face, and so is the Llama-3.1-8B-Instruct
-  base that the topic-control add-on needs. The owner logs in; the scripts never handle tokens.
+- **By hand, on other hosts.** See [`gpu/README.md`](gpu/README.md). Llama-3.1-8B-Instruct, the
+  base that the pack's topic-control add-on needs, is gated too.
 
 ## Stable interface for other projects: `kaavali.env`
 
@@ -409,5 +422,5 @@ No placeholder is filled yet, because none of these has been measured on a model
 
 | Placeholder | Measured by | Results file |
 | --- | --- | --- |
-| [guard model], [X], [Y] | `KAAVALI_HARD_LIMIT=<agreed> bash gpu/run_evals.sh` (vast.ai): the per-script attack table per guard | `gpu/results/<preset>/runs/<run_id>/report.json` |
+| [guard model], [X], [Y] | `vastgpu run-all --stage guards` (vast.ai): the per-script attack table per guard | `gpu/results/<preset>/runs/<run_id>/report.json` |
 | [A], [B], [F], [Z] | `kaavali run --agent openai --rails none` and `--rails all` against the served agent model (an agreed call count) | `.kaavali/runs/<run_id>/report.json` |
