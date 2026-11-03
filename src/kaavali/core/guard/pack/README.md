@@ -102,6 +102,22 @@ elif (res.output_data or {}).get("kaavali_tool_refusal"):
 Running only some rails also works, for example `options={"rails": ["input"]}` on the
 caller's text and `["output"]` on a draft reply.
 
+A refusal from any input or output rail is a block, not a rewrite. The rail that refused has
+`stop=True` in `res.log.activated_rails`, and `rails.check(messages)` returns
+`RailStatus.BLOCKED`. The reply is `bot kaavali refuse` in the customer's script.
+
+If the host answers off-topic questions itself (for example with a help menu), drop the topic
+rail after loading:
+
+```python
+config = RailsConfig.from_path(PACK)
+config.rails.input.flows.remove("kaavali topic input")
+```
+
+The keyword input rail does not block insults. An angry but legitimate customer still needs
+their card blocked, and a refusal there would count as a false refusal. A host that wants an
+abuse rail can add its own flow alongside these.
+
 ## Serve the guard models (`guard_models` add-on only; Linux + NVIDIA GPU)
 
 `gpu/serve_guards.sh` serves Nemotron-Safety-Guard-8B-v3 on `:8101` and Llama Guard 4 on
