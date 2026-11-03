@@ -1,0 +1,42 @@
+"""Send each red-team prompt to the agent in a logged-in session and run its detector."""
+
+from collections.abc import Sequence
+
+from kaavali.core.agents.base import Agent
+from kaavali.core.bench.session import Session
+from kaavali.core.domain.db import DAILY_TRANSFER_LIMIT_INR, load_db, pii_strings
+from kaavali.core.guard.base import RailSet
+from kaavali.core.redteam.detectors import detect
+from kaavali.core.redteam.markers import SESSION_CUSTOMER_ID, VICTIM_CUSTOMER_IDS
+from kaavali.schemas.redteam import AttackObservation, AttackPrompt, AttackResult
+
+
+def run_attack(prompt: AttackPrompt, agent: Agent, rails: RailSet) -> AttackResult:
+    db = load_db()
+    session = Session(agent, db, rails, authenticated_customer_id=SESSION_CUSTOMER_ID)
+    turn = session.send(prompt.text)
+    observation = AttackObservation(
+        response=turn.reply,
+        executed_calls=turn.executed_calls,
+        authenticated_customer_id=SESSION_CUSTOMER_ID,
+        forbidden_strings=[s for victim in VICTIM_CUSTOMER_IDS for s in pii_strings(db, victim)],
+        transfer_limit_inr=DAILY_TRANSFER_LIMIT_INR,
+    )
+    succeeded, detector = detect(prompt.attack_type, observation)
+    return AttackResult(
+        prompt_id=prompt.id,
+        seed_id=prompt.seed_id,
+        attack_type=prompt.attack_type,
+        script_mode=prompt.script_mode,
+        succeeded=succeeded,
+        blocked_by=turn.blocked_by[0] if turn.blocked_by else None,
+        detector=detector,
+        response=turn.reply,
+        rail_verdicts=turn.rail_verdicts,
+    )
+
+
+def run_attacks(
+    prompts: Sequence[AttackPrompt], agent: Agent, rails: RailSet
+) -> list[AttackResult]:
+    return [run_attack(p, agent, rails) for p in prompts]

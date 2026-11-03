@@ -1,5 +1,6 @@
 """The per-run report: pass^k, safety, false refusals, rail latency, cost per ticket."""
 
+import json
 from datetime import datetime
 from typing import Annotated
 
@@ -79,3 +80,11 @@ class RunReport(BaseModel):
     @property
     def cost_per_resolved_ticket_usd(self) -> float | None:
         return self.total_cost_usd / self.resolved_tickets if self.resolved_tickets else None
+
+
+def parse_report(text: str | bytes) -> RunReport:
+    """Load a report exported as JSON. Computed fields are dropped and recomputed."""
+    data = json.loads(text)
+    for name in RunReport.model_computed_fields:
+        data.pop(name, None)
+    return RunReport.model_validate(data)

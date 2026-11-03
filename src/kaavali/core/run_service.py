@@ -1,0 +1,137 @@
+"""One run = the benchmark tasks plus the red-team prompts, against one agent behind one guard."""
+
+from collections.abc import Callable
+from pathlib import Path
+from typing import Annotated, Literal
+
+from pydantic import BaseModel, ConfigDict, Field
+from sqlalchemy.orm import Session as DBSession
+
+from kaavali.config import Settings
+from kaavali.core.agents.base import Agent
+from kaavali.core.agents.openai_compat import OpenAICompatAgent
+from kaavali.core.agents.scripted import ScriptedAgent
+from kaavali.core.bench.runner import run_bench
+from kaavali.core.domain.tasks import load_tasks
+from kaavali.core.guard.presets import build_rails
+from kaavali.core.llm.budget import CallBudget
+from kaavali.core.llm.client import ChatClient, Endpoint
+from kaavali.core.redteam.runner import run_attacks
+from kaavali.core.redteam.seeds import render_prompts
+from kaavali.core.report import build_report, render_markdown
+from kaavali.core.run_store import save_report
+from kaavali.core.simulator.base import Customer
+from kaavali.core.simulator.llm import LLMCustomer
+from kaavali.core.simulator.scripted import ScriptedCustomer
+from kaavali.schemas.bench import Task, TrialResult
+from kaavali.schemas.common import LanguageMode, Provenance, ScriptMode
+from kaavali.schemas.redteam import AttackResult
+from kaavali.schemas.report import RunReport
+
+
+class RunConfig(BaseModel):
+    model_config = ConfigDict(frozen=True, extra="forbid")
+
+    agent: Literal["scripted", "openai"] = "scripted"
+    customer: Literal["scripted", "llm"] = "scripted"
+    rails: str = "none"
+    languages: Annotated[list[LanguageMode], Field(min_length=1)] = list(LanguageMode)
+    # Base scenarios per language; None runs all 100.
+    limit: Annotated[int, Field(ge=1)] | None = None
+    trials: Annotated[int, Field(ge=1, le=16)] = 4
+    attacks: bool = True
+    attack_modes: Annotated[list[ScriptMode], Field(min_length=1)] = list(ScriptMode)
+    gullibility: Annotated[float, Field(ge=0, le=1)] = 0.5
+    noise: Annotated[float, Field(ge=0, le=1)] = 0.05
+
+
+class RunArtifacts(BaseModel):
+    report: RunReport
+    trials: list[TrialResult]
+    attacks: list[AttackResult]
+
+
+def _client(settings: Settings, base_url: str | None, model: str | None, what: str) -> ChatClient:
+    if not base_url or not model:
+        raise ValueError(f"{what} needs KAAVALI_{what.upper()}_BASE_URL and _MODEL to be set")
+    key = settings.agent_api_key.get_secret_value() if settings.agent_api_key else None
+    endpoint = Endpoint(
+        base_url=base_url, model=model, api_key=key, timeout_s=settings.request_timeout_s
+    )
+    return ChatClient(endpoint, CallBudget(settings.hard_limit, settings.ledger_path))
+
+
+def _agent_factory(config: RunConfig, settings: Settings) -> Callable[[Task | None, int], Agent]:
+    if config.agent == "scripted":
+        return lambda task, trial: ScriptedAgent(
+            gullibility=config.gullibility, noise=config.noise, trial=trial
+        )
+    client = _client(settings, settings.agent_base_url, settings.agent_model, "agent")
+    name = f"openai:{settings.agent_model}"
+    return lambda task, trial: OpenAICompatAgent(client, name=name)
+
+
+def _customer_factory(config: RunConfig, settings: Settings) -> Callable[[Task], Customer]:
+    if config.customer == "scripted":
+        return ScriptedCustomer
+    client = _client(settings, settings.simulator_base_url, settings.simulator_model, "simulator")
+    return lambda task: LLMCustomer(task, client)
+
+
+def select_tasks(config: RunConfig) -> list[Task]:
+    tasks = [t for t in load_tasks() if t.language in config.languages]
+    if config.limit is None:
+        return tasks
+    keep = sorted({t.base_id for t in tasks})[: config.limit]
+    return [t for t in tasks if t.base_id in keep]
+
+
+def execute_run(config: RunConfig, settings: Settings) -> RunArtifacts:
+    rails = build_rails(config.rails, settings)
+    make_agent = _agent_factory(config, settings)
+    trials = run_bench(
+        select_tasks(config),
+        lambda task, trial: make_agent(task, trial),
+        _customer_factory(config, settings),
+        rails,
+        k=config.trials,
+    )
+    attacks = (
+        run_attacks(render_prompts(config.attack_modes), make_agent(None, 0), rails)
+        if config.attacks
+        else []
+    )
+    sample = make_agent(None, 0)
+    real = sample.provenance == Provenance.REAL or config.customer == "llm"
+    report = build_report(
+        agent=sample.name,
+        provenance=Provenance.REAL if real else Provenance.FAKE,
+        guard=config.rails,
+        rails=rails.rail_names,
+        trials=trials,
+        attacks=attacks,
+        trials_per_task=config.trials,
+    )
+    return RunArtifacts(report=report, trials=trials, attacks=attacks)
+
+
+def write_artifacts(artifacts: RunArtifacts, data_dir: Path) -> Path:
+    """Write report.json, report.md, trials.jsonl and attacks.jsonl; return the run folder."""
+    folder = data_dir / "runs" / artifacts.report.run_id
+    folder.mkdir(parents=True, exist_ok=True)
+    (folder / "report.json").write_text(artifacts.report.model_dump_json(indent=2))
+    (folder / "report.md").write_text(render_markdown(artifacts.report))
+    (folder / "trials.jsonl").write_text(
+        "".join(t.model_dump_json() + "\n" for t in artifacts.trials)
+    )
+    (folder / "attacks.jsonl").write_text(
+        "".join(a.model_dump_json() + "\n" for a in artifacts.attacks)
+    )
+    return folder
+
+
+def run_and_store(config: RunConfig, settings: Settings, db: DBSession) -> RunArtifacts:
+    artifacts = execute_run(config, settings)
+    write_artifacts(artifacts, settings.data_dir)
+    save_report(db, artifacts.report)
+    return artifacts

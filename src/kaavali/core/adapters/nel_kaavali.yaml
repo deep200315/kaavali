@@ -1,0 +1,32 @@
+# NeMo Evaluator (nel >= 0.3) config for the two Kaavali environments.
+#   export KAAVALI_BENCH="$(kaavali evaluator path)"
+#   export AGENT_URL=http://localhost:8000/v1/chat/completions AGENT_MODEL=<served model>
+#   KAAVALI_HARD_LIMIT=<agreed count> nel eval run "$(kaavali evaluator config)"
+# kaavali_bench runs its own multi-turn loop through Kaavali's budgeted client (KAAVALI_HARD_LIMIT).
+# kaavali_redteam is single-turn and is sent by nel itself: cap it with max_problems.
+
+services:
+  agent:
+    type: api
+    url: ${AGENT_URL}
+    protocol: chat_completions
+    model: ${AGENT_MODEL}
+    api_key: EMPTY
+
+benchmarks:
+  - name: ${KAAVALI_BENCH}:kaavali_bench
+    params:
+      languages: te,hi,en,te-en
+      limit: 2
+      trials: 1
+      rails: none
+    solver:
+      type: simple
+      service: agent
+  - name: ${KAAVALI_BENCH}:kaavali_redteam
+    max_problems: 20
+    params:
+      modes: telugu_script,latin_telugu,code_switch,english
+    solver:
+      type: simple
+      service: agent

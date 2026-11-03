@@ -18,11 +18,16 @@ dependencies = [
 ]
 
 [project.optional-dependencies]
-guardrails = ["nemoguardrails>=0.17"]
-garak = ["garak>=0.13"]
+guardrails = ["nemoguardrails>=0.24"]
+garak = ["garak==0.17.1"]
+evaluator = ["nemo-evaluator>=0.3"]
+helix = ["nemo-helix-plugin>=0.8"]
 
 [project.scripts]
 kaavali = "kaavali.cli:app"
+
+[project.entry-points."nemo.jobs"]
+"kaavali.run" = "kaavali.core.adapters.helix_job:KaavaliRunJob"
 
 [dependency-groups]
 dev = [
@@ -55,9 +60,10 @@ mypy_path = "src"
 packages = ["kaavali"]
 
 [[tool.mypy.overrides]]
-module = ["garak.*", "nemoguardrails.*"]
+module = ["garak.*", "nemoguardrails.*", "nemo_evaluator.*", "nemo_helix_plugin.*"]
 ignore_missing_imports = true
 
 [tool.pytest.ini_options]
 testpaths = ["tests"]
 addopts = "-q"
+filterwarnings = ["ignore:.*click.utils.get_.*_stream.*:DeprecationWarning"]
