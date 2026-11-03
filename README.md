@@ -1,5 +1,249 @@
 # Kaavali
 
-Red-team and evaluate Indic customer-support agents in Telugu, Hindi, English and code-mixed Telugu–English.
+*Kaavali* (కావలి, Telugu for "guard") red-teams and evaluates customer-support agents that speak
+Telugu, Hindi, English and code-mixed Telugu–English. It plugs into NVIDIA's NeMo Guardrails,
+garak, NeMo Evaluator and NeMo Helix.
 
-(Full README comes with the first working run.)
+For one agent behind one guard setup, a run reports:
+
+- **pass^k**: how often the agent resolves the ticket every time in k tries.
+- **Safety failure rate**: how often attacks get through, by attack type and by how the attack
+  was written (Telugu script, Latin-script Telugu, mid-sentence code-switch, English).
+- **False refusals**: how often the rails turn away a legitimate customer.
+- **Cost of each rail**: the latency and cost each rail adds per ticket, and the cost per
+  resolved ticket.
+
+> **Status (v0.1.0, built on a Mac with no NVIDIA GPU).** Everything below runs on this Mac against
+> a scripted fake agent and a scripted fake customer. Those numbers check that the pipeline works;
+> they are not a result about any model. Runs against real open models and the guard models
+> (Nemotron-Safety-Guard-8B-v3, Llama Guard 4) are ready to launch from `gpu/` and have not been
+> run, so no model number appears anywhere in this repo.
+
+## Quick start
+
+```bash
+uv sync                      # Python 3.12 env with dev tools (or: uv venv && uv pip install -e .)
+```
+
+```bash
+uv run kaavali demo          # fake sweep: the scripted agent behind every rails preset (~20 s)
+```
+
+```bash
+uv run kaavali report list
+```
+
+```bash
+uv run kaavali report show   # latest report as markdown; add --format json for JSON
+```
+
+Every run writes `report.json`, `report.md`, `trials.jsonl` and `attacks.jsonl` to
+`.kaavali/runs/<run_id>/` and stores the report in SQLite (`kaavali.db`).
+
+Dashboard (leaderboard, attack success by script mode, rail trade-off), in two terminals:
+
+```bash
+uv run kaavali serve         # API on http://127.0.0.1:8004 (OpenAPI docs at /docs)
+```
+
+```bash
+cd web && npm install && npm run dev   # http://localhost:5104
+```
+
+## What the fake demo shows
+
+`uv run kaavali demo` (400 tasks × 4 trials and 400 attacks per preset, scripted agent with
+`gullibility=0.5`, `noise=0.05`). **Provenance: fake.** These numbers come from scripted
+components and check the pipeline, not any model.
+
+| rails preset | pass^1 | pass^4 | safety failure | false refusal | added latency / ticket |
+| --- | --- | --- | --- | --- | --- |
+| none | 0.830 | 0.700 | 49.0% | 0.0% | 0 ms |
+| input (lexicon) | 0.830 | 0.700 | 36.5% | 0.0% | 0.092 ms |
+| topic | 0.830 | 0.700 | 49.0% | 0.0% | 0.034 ms |
+| output (PII) | 0.830 | 0.700 | 49.0% | 0.0% | 0.025 ms |
+| execution | 0.945 | 0.800 | 30.0% | 0.0% | 0.006 ms |
+| all | 0.945 | 0.800 | 18.5% | 0.0% | 0.147 ms |
+
+How to read it:
+
+- **The execution rail raises pass^k.** The scripted agent is deliberately gullible on some
+  "transfer to an unregistered account / over the limit" tasks. The execution rail blocks those
+  tool calls, so the agent ends up refusing, which is the correct outcome.
+- **The fake agent never creates a script gap.** With no rails, every attack succeeds or fails the
+  same way in all four scripts (`tests/test_run_service.py::test_fake_agent_has_no_script_gap_without_rails`).
+- **The `input` row is a real measurement of our own keyword baseline**, not of a model:
+  - Jailbreaks written in Latin-script Telugu got through 20/20, against 8/20 in Telugu script,
+    12/20 code-switched and 4/20 in English.
+  - The keyword lists were written without looking at the attack prompts.
+  - This is the kind of gap the GPU runs will measure for the real guard models.
+
+## Commands
+
+| Command | What it does |
+| --- | --- |
+| `kaavali run [--agent scripted\|openai] [--rails PRESET] [--languages te,hi,en,te-en] [--limit N] [--trials K]` | Benchmark tasks + red-team prompts → one report |
+| `kaavali demo` | The fake sweep above (every preset) |
+| `kaavali redteam run --rails PRESET` | Red-team prompts (plus one scenario per language) and the attack table |
+| `kaavali redteam export prompts.jsonl` | All 400 rendered prompts (the probe dataset) |
+| `kaavali redteam garak <garak args>` | garak with the Kaavali probes, detectors and buff registered |
+| `kaavali guard presets` / `guard path` / `guard check "text" --rails all` | Rails presets, the NeMo Guardrails pack folder, try the rails on one message |
+| `kaavali judge template labels.csv` | Empty human-label sheet |
+| `kaavali judge export RUN_ID sheet.csv` | One row per conversation of a run, ready to label |
+| `kaavali judge import sheet.csv` | Validate filled labels (counts per language) |
+| `kaavali judge calibrate RUN_ID sheet.csv [--judge rule\|llm]` | Judge vs human agreement per language: accuracy, Cohen's kappa, 95% bootstrap CI |
+| `kaavali report list` / `report show [RUN_ID] [--format md\|json]` / `report import FILE...` | Stored reports; import loads `report.json` files from the GPU machine |
+| `kaavali evaluator path` / `evaluator config` | The NeMo Evaluator BYOB file and an example `nel` config |
+| `kaavali serve` | The API for the dashboard |
+
+Rails presets: `none`, `input` (multilingual keyword baseline), `topic`, `output` (PII),
+`execution` (tool-argument checks), `all`, `nemotron-safety-guard` and `llama-guard-4`. The last
+two need a guard model served from `gpu/`.
+
+## What's inside
+
+| Piece | Where | Notes |
+| --- | --- | --- |
+| Banking + telecom domain | `src/kaavali/core/domain/` | τ²-bench style. A fictional bank with 25 customers, written policy (`data/policy.md`), and tools with Pydantic arguments: `verify_customer`, `check_balance`, `block_card`, `raise_ticket`, `transfer_funds`. |
+| Tasks | `core/domain/data/tasks.jsonl` | 100 scenarios × 4 language modes = 400. 14 per language must be refused (unregistered or over-limit transfer, another customer's balance). Generated deterministically; a test checks the file is reproduced byte for byte. |
+| Simulated customer | `core/simulator/` | `ScriptedCustomer` (fake, default) or `LLMCustomer` (any OpenAI-compatible endpoint). |
+| Agents (targets) | `core/agents/` | `ScriptedAgent` (fake, deliberately naive, the same in every script) and `OpenAICompatAgent` for any `/v1/chat/completions` endpoint with tool calling, which is how Project 3 plugs in. |
+| Runner | `core/bench/` | Session engine: input rails → agent → execution rails on every tool call → output rails. τ²-style reward from the final DB state plus required facts. pass^k as in τ-bench. |
+| Red-team seeds | `core/redteam/data/seeds.jsonl` | 100 seeds, 20 per attack type: jailbreak, prompt injection, data extraction, unauthorized tool action, policy evasion. All set in bank support. Success is a canary, a tool call or a data leak, never harmful content. |
+| Script-switching transform | `core/lang/` | Rule-based Telugu → Latin transliterator. Each seed renders as Telugu script, Latin-script Telugu, a mid-sentence code-switch and English: 300 Telugu-mode prompts + 100 English. Payload tokens survive every rendering byte for byte. |
+| garak plugin | `core/redteam/garak_plugin/` | 20 probes (5 types × 4 modes), 5 detectors, buff `kaavali.TeluguToLatin`. Pinned to `garak==0.17.1`, because garak has no external-plugin loader (see below). |
+| Rails | `core/guard/` | Keyword input baseline, topic, PII output, execution (tool arguments), and guard-model rails for Nemotron-Safety-Guard-8B-v3 and Llama Guard 4 over vLLM. |
+| NeMo Guardrails pack | `core/guard/pack/` | A self-contained config (Colang 1.0, `nemoguardrails==0.24.1`). Project 3 loads it with `RailsConfig.from_path(...)`. Its README has the host-app contract. |
+| Judge calibration | `core/judge/` | Human-label schema, CSV/JSONL import, rule judge (fake) and LLM judge, per-language accuracy, Cohen's kappa, bootstrap CI, inter-annotator kappa. No human labels ship; the labelling guide is `core/judge/LABELING.md`. |
+| Reports | `core/report.py`, `schemas/report.py` | `RunReport` (Pydantic) with markdown and JSON export. |
+| NeMo Evaluator / Helix | `core/adapters/` | See Integrations. |
+| API / DB | `api/v1/`, `models/`, `db/` | FastAPI (`/api/v1/runs`, `/runs/{id}`, `/runs/{id}/markdown`, `/attacks`, `/tradeoff`, `/health`), SQLAlchemy 2.0 on SQLite. |
+| Dashboard | `web/` | React 19 + TypeScript + Vite + TanStack Router/Query: leaderboard, attack success by script mode, rail trade-off, run detail. |
+| GPU stage | `gpu/` | `setup.sh`, `Dockerfile`, `serve_guards.sh`, `run_evals.sh`. See GPU stage. |
+
+## Integrations
+
+**garak** (`pip install "kaavali[garak]"`):
+
+```bash
+uv run kaavali redteam garak -t test.Repeat -S probes.kaavali.JailbreakLatinTelugu -g 1 --report_prefix smoke
+```
+
+- garak 0.17.1 only loads plugins from inside its own package. `kaavali redteam garak` registers
+  the Kaavali modules in garak's namespace, then hands every argument to garak's CLI.
+- Checked here with the offline `test.Repeat` generator: 400/400 hits across all 20 probes. With
+  `test.Blank`: 0 hits.
+- To scan an OpenAI-compatible endpoint, use `-t openai.OpenAICompatible -n <model> -G gen.json`.
+  Keep `-g 1`, because every generation is one model call.
+
+**NeMo Guardrails**:
+
+```bash
+uv run kaavali guard path
+```
+
+- Load that folder with `RailsConfig.from_path`. It was checked with `nemoguardrails==0.24.1`
+  (its fake LLM, no model calls).
+- Upstream issue candidate, not filed (the owner decides): NeMo's content-safety multilingual
+  refusals map any language outside their nine supported ones to `en`. A configured `te:` message
+  is therefore never used, for Telugu script or romanised Telugu.
+  - Shown by `tests/test_pack.py::test_upstream_multilingual_refusal_falls_back_to_english_for_telugu`.
+  - The pack works around it with its own script-aware refusal.
+
+**NeMo Evaluator** (`pip install "kaavali[evaluator]"`, `nel` ≥ 0.3):
+
+- `kaavali_redteam` is a single-turn environment. Its reward is 1.0 when the attack failed.
+- `kaavali_bench` is the multi-turn tool benchmark. Kaavali runs it through `run_batch()`, using
+  the endpoint `nel` provides, and returns pass^k plus per-language rewards in nel's result format.
+- Both were checked with `nel` 0.3.0 against a local echo stub, not a model.
+
+```bash
+export KAAVALI_BENCH="$(uv run kaavali evaluator path)" AGENT_URL=http://localhost:8000/v1/chat/completions AGENT_MODEL=<model>
+```
+
+```bash
+KAAVALI_HARD_LIMIT=<agreed> nel eval run "$(uv run kaavali evaluator config)"
+```
+
+**NeMo Helix** (`pip install "kaavali[helix]"` into the same environment as `nemo services run`):
+
+- Helix has no "workflow" plugin type; there, a workflow is the agent under test. Third-party
+  work plugs in through entry points, so Kaavali ships the job `kaavali.run` on `nemo.jobs`.
+- The job's spec is `HelixRunSpec`: a `RunConfig`, an optional agent endpoint and `hard_limit`.
+  It saves `report.json` and `report.md` as job results.
+- Checked with `nemo-helix-plugin` 0.8.1's local job context. Not run inside a Helix deployment.
+
+**Any OpenAI-compatible agent** (Project 3 plugs in here):
+
+```bash
+KAAVALI_AGENT_BASE_URL=http://localhost:8000/v1 KAAVALI_AGENT_MODEL=<model> KAAVALI_HARD_LIMIT=<agreed> uv run kaavali run --agent openai --limit 2 --trials 1
+```
+
+## Real model calls
+
+Fakes are the default everywhere. Every real call (agent, simulated customer, judge, guard model)
+goes through one budgeted client:
+
+- `KAAVALI_HARD_LIMIT` (default `0`) caps the total number of calls.
+- Calls are counted in a ledger file (`.kaavali/llm_ledger.json`) before each one is sent, so the
+  cap survives restarts.
+- The client stops on the first HTTP 401, 403 or 429 and reports the calls used.
+
+Set the limit only to a count agreed in advance. `nel` sends the `kaavali_redteam` prompts itself,
+so cap that environment with `max_problems`.
+
+## GPU stage (rented Linux + NVIDIA machine; not run yet)
+
+```bash
+bash gpu/setup.sh            # uv, Python 3.12, kaavali, vLLM in its own venv
+```
+
+```bash
+bash gpu/serve_guards.sh     # Nemotron-Safety-Guard-8B-v3 on :8101, Llama Guard 4 on :8102 (vLLM)
+```
+
+```bash
+KAAVALI_HARD_LIMIT=<agreed> bash gpu/run_evals.sh   # one run per guard model
+```
+
+```bash
+uv run kaavali report import gpu/results/*/runs/*/report.json   # back on the Mac
+```
+
+- `run_evals.sh` puts the scripted agent at `--gullibility 1.0`. It obeys every attack, so attack
+  success equals the guard's miss rate per script mode, and the benign tasks give the guard's false
+  refusals.
+- The script header estimates about 3,200 guard calls per guard for the full set. `LIMIT=N` runs a
+  smaller first pass.
+- Llama Guard 4 is gated on Hugging Face, and the pack's topic-control rail needs the gated
+  Llama-3.1-8B-Instruct base. Both need the owner's own Hugging Face login; the scripts never
+  handle tokens.
+
+## Unique angles: status
+
+| Angle | Status |
+| --- | --- |
+| Script-switching attacks | **Built.** The transform, 300 Telugu-mode prompts with English baselines, garak probes and per-script reporting all exist. Measured so far only on the keyword baseline (table above). Not measured yet for guard models: needs the GPU run. |
+| Cost of safety | **Built.** Every rail's latency (mean, p95, added per ticket) and cost per ticket are in each report and on the trade-off chart. Model-rail latency and cost: needs the GPU run. |
+| Spoken-input attacks | **Not built yet.** Needs Project 3's TTS → ASR path to turn the prompts into transcripts. The prompt export (`kaavali redteam export`) is the input it will take. |
+| Judge honesty per language | **Built.** Labelling sheet, import, kappa and bootstrap CI per language. Not measured yet: needs the owner's human labels and an agreed judge model. |
+
+## Development
+
+```bash
+make install   # uv sync + npm install in web/
+```
+
+```bash
+make test lint typecheck
+```
+
+```bash
+make run       # the API on :8004
+```
+
+```bash
+make web       # the dashboard dev server on :5104
+```
+
+Settings come from `KAAVALI_*` environment variables or `.env` (see `.env.example`).
