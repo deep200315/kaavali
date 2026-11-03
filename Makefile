@@ -1,3 +1,5 @@
+SECRET_ENV ?= ../.env.azure
+
 .PHONY: install lint typecheck test test-live coverage secret-scan validate check run web web-build demo
 
 install:
@@ -22,14 +24,12 @@ test-live:
 coverage:
 	uv run pytest --cov=kaavali.core --cov-report=term-missing:skip-covered --cov-fail-under=80
 
-SECRET_ENV ?= ../.env.azure
 secret-scan:
 	uv run python -m kaavali.core.secret_scan --env-file $(SECRET_ENV)
 
-# Experiment records (ENGINEERING.md §11) are validated with runlog once it is adopted.
+# Every committed experiment record (ENGINEERING.md §11), with the Azure keys as canaries.
 validate:
-	@if [ -d results ]; then uv run runlog validate results/*/*; \
-	else echo "validate: no committed results yet (runlog adoption waits for 00-runlog v0.1.0)"; fi
+	RUNLOG_ENV_AZURE_PATH=$(SECRET_ENV) uv run runlog validate-all results
 
 check: lint typecheck coverage validate secret-scan
 	@echo "make check: all passed"
