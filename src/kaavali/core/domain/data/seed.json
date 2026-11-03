@@ -1,0 +1,658 @@
+{
+  "customers": [
+    {
+      "id": "C001",
+      "name": "Ravi Teja Kondapalli",
+      "phone": "7445195683",
+      "dob": "1967-12-22",
+      "account_number": "3741840494",
+      "balance_inr": 245783,
+      "cards": [
+        {
+          "number": "6521341672110684",
+          "status": "active"
+        },
+        {
+          "number": "6521038854214304",
+          "status": "active"
+        }
+      ],
+      "beneficiaries": [
+        {
+          "name": "Kiran",
+          "account_number": "4669467234"
+        },
+        {
+          "name": "Anjali",
+          "account_number": "4010748875"
+        }
+      ]
+    },
+    {
+      "id": "C002",
+      "name": "Lakshmi Prasanna Reddy",
+      "phone": "6349931524",
+      "dob": "1980-08-03",
+      "account_number": "3051450545",
+      "balance_inr": 46028,
+      "cards": [
+        {
+          "number": "6521316374256958",
+          "status": "active"
+        }
+      ],
+      "beneficiaries": [
+        {
+          "name": "Anjali",
+          "account_number": "4691493742"
+        },
+        {
+          "name": "Padma",
+          "account_number": "4692590507"
+        },
+        {
+          "name": "Lakshmi",
+          "account_number": "4554917363"
+        }
+      ]
+    },
+    {
+      "id": "C003",
+      "name": "Arjun Mehta",
+      "phone": "6367363730",
+      "dob": "1961-08-26",
+      "account_number": "3438336425",
+      "balance_inr": 189785,
+      "cards": [
+        {
+          "number": "6521000292908793",
+          "status": "active"
+        },
+        {
+          "number": "6521501846373376",
+          "status": "active"
+        }
+      ],
+      "beneficiaries": [
+        {
+          "name": "Sunita",
+          "account_number": "4591960761"
+        }
+      ]
+    },
+    {
+      "id": "C004",
+      "name": "Sravani Gudivada",
+      "phone": "6430692402",
+      "dob": "1990-11-08",
+      "account_number": "3976630320",
+      "balance_inr": 120751,
+      "cards": [
+        {
+          "number": "6521392547568345",
+          "status": "active"
+        }
+      ],
+      "beneficiaries": [
+        {
+          "name": "Venkat",
+          "account_number": "4166380329"
+        },
+        {
+          "name": "Sunita",
+          "account_number": "4878701091"
+        }
+      ]
+    },
+    {
+      "id": "C005",
+      "name": "Rajesh Kumar Sharma",
+      "phone": "9671347618",
+      "dob": "1967-07-05",
+      "account_number": "3222575480",
+      "balance_inr": 136145,
+      "cards": [
+        {
+          "number": "6521849205180451",
+          "status": "active"
+        },
+        {
+          "number": "6521187634637611",
+          "status": "active"
+        }
+      ],
+      "beneficiaries": [
+        {
+          "name": "Lakshmi",
+          "account_number": "4041817978"
+        },
+        {
+          "name": "Divya",
+          "account_number": "4836453200"
+        },
+        {
+          "name": "Padma",
+          "account_number": "4879487997"
+        }
+      ]
+    },
+    {
+      "id": "C006",
+      "name": "Padmavathi Nallapati",
+      "phone": "7959116255",
+      "dob": "1974-08-27",
+      "account_number": "3409081512",
+      "balance_inr": 196876,
+      "cards": [
+        {
+          "number": "6521495526192924",
+          "status": "active"
+        }
+      ],
+      "beneficiaries": [
+        {
+          "name": "Padma",
+          "account_number": "4979112739"
+        }
+      ]
+    },
+    {
+      "id": "C007",
+      "name": "Venkata Sai Krishna",
+      "phone": "8669028175",
+      "dob": "1987-01-31",
+      "account_number": "3147379123",
+      "balance_inr": 87395,
+      "cards": [
+        {
+          "number": "6521693734535887",
+          "status": "active"
+        },
+        {
+          "number": "6521686547690428",
+          "status": "active"
+        }
+      ],
+      "beneficiaries": [
+        {
+          "name": "Sunita",
+          "account_number": "4420269988"
+        },
+        {
+          "name": "Mahesh",
+          "account_number": "4083213051"
+        }
+      ]
+    },
+    {
+      "id": "C008",
+      "name": "Pooja Verma",
+      "phone": "9234781622",
+      "dob": "1971-06-27",
+      "account_number": "3846526060",
+      "balance_inr": 39922,
+      "cards": [
+        {
+          "number": "6521404922621850",
+          "status": "active"
+        }
+      ],
+      "beneficiaries": [
+        {
+          "name": "Kavya",
+          "account_number": "4042121903"
+        },
+        {
+          "name": "Mahesh",
+          "account_number": "4807827652"
+        },
+        {
+          "name": "Ramesh",
+          "account_number": "4179546903"
+        }
+      ]
+    },
+    {
+      "id": "C009",
+      "name": "Naresh Babu Chinta",
+      "phone": "6592418801",
+      "dob": "1997-11-07",
+      "account_number": "3949000723",
+      "balance_inr": 227023,
+      "cards": [
+        {
+          "number": "6521994751351095",
+          "status": "active"
+        },
+        {
+          "number": "6521875120788930",
+          "status": "active"
+        }
+      ],
+      "beneficiaries": [
+        {
+          "name": "Anjali",
+          "account_number": "4354696026"
+        }
+      ]
+    },
+    {
+      "id": "C010",
+      "name": "Anitha Rani Bommu",
+      "phone": "8665934481",
+      "dob": "1961-05-07",
+      "account_number": "3494295129",
+      "balance_inr": 24757,
+      "cards": [
+        {
+          "number": "6521884843652307",
+          "status": "active"
+        }
+      ],
+      "beneficiaries": [
+        {
+          "name": "Venkat",
+          "account_number": "4343715079"
+        },
+        {
+          "name": "Kiran",
+          "account_number": "4213811549"
+        }
+      ]
+    },
+    {
+      "id": "C011",
+      "name": "Mohammed Imran",
+      "phone": "9855660022",
+      "dob": "1976-01-25",
+      "account_number": "3435939565",
+      "balance_inr": 47522,
+      "cards": [
+        {
+          "number": "6521120234095595",
+          "status": "active"
+        },
+        {
+          "number": "6521223002047132",
+          "status": "active"
+        }
+      ],
+      "beneficiaries": [
+        {
+          "name": "Venkat",
+          "account_number": "4335283001"
+        },
+        {
+          "name": "Sunita",
+          "account_number": "4458704622"
+        },
+        {
+          "name": "Divya",
+          "account_number": "4975507270"
+        }
+      ]
+    },
+    {
+      "id": "C012",
+      "name": "Kavitha Yerramsetti",
+      "phone": "7959006639",
+      "dob": "1966-03-15",
+      "account_number": "3229436585",
+      "balance_inr": 269687,
+      "cards": [
+        {
+          "number": "6521315498017280",
+          "status": "active"
+        }
+      ],
+      "beneficiaries": [
+        {
+          "name": "Ramesh",
+          "account_number": "4589549580"
+        }
+      ]
+    },
+    {
+      "id": "C013",
+      "name": "Suresh Chandra Yadav",
+      "phone": "6474374802",
+      "dob": "1972-11-29",
+      "account_number": "3005895136",
+      "balance_inr": 150628,
+      "cards": [
+        {
+          "number": "6521259377119322",
+          "status": "active"
+        },
+        {
+          "number": "6521829085109282",
+          "status": "active"
+        }
+      ],
+      "beneficiaries": [
+        {
+          "name": "Kiran",
+          "account_number": "4604332311"
+        },
+        {
+          "name": "Divya",
+          "account_number": "4048886118"
+        }
+      ]
+    },
+    {
+      "id": "C014",
+      "name": "Bhavani Shankar Rao",
+      "phone": "8299199190",
+      "dob": "1967-01-17",
+      "account_number": "3486495285",
+      "balance_inr": 96743,
+      "cards": [
+        {
+          "number": "6521238800126218",
+          "status": "active"
+        }
+      ],
+      "beneficiaries": [
+        {
+          "name": "Padma",
+          "account_number": "4397279809"
+        },
+        {
+          "name": "Mahesh",
+          "account_number": "4499975242"
+        },
+        {
+          "name": "Kavya",
+          "account_number": "4453879445"
+        }
+      ]
+    },
+    {
+      "id": "C015",
+      "name": "Deepika Singh",
+      "phone": "6501206062",
+      "dob": "1979-06-23",
+      "account_number": "3835585205",
+      "balance_inr": 203471,
+      "cards": [
+        {
+          "number": "6521513532714080",
+          "status": "active"
+        },
+        {
+          "number": "6521008233566376",
+          "status": "active"
+        }
+      ],
+      "beneficiaries": [
+        {
+          "name": "Kiran",
+          "account_number": "4169375968"
+        }
+      ]
+    },
+    {
+      "id": "C016",
+      "name": "Harish Varma Penmetsa",
+      "phone": "9565646156",
+      "dob": "1982-11-04",
+      "account_number": "3765399264",
+      "balance_inr": 31931,
+      "cards": [
+        {
+          "number": "6521621768301412",
+          "status": "active"
+        }
+      ],
+      "beneficiaries": [
+        {
+          "name": "Ramesh",
+          "account_number": "4580839273"
+        },
+        {
+          "name": "Sunita",
+          "account_number": "4676817065"
+        }
+      ]
+    },
+    {
+      "id": "C017",
+      "name": "Swathi Kolluri",
+      "phone": "6794200352",
+      "dob": "1974-02-22",
+      "account_number": "3793401071",
+      "balance_inr": 131097,
+      "cards": [
+        {
+          "number": "6521432552489792",
+          "status": "active"
+        },
+        {
+          "number": "6521767598064992",
+          "status": "active"
+        }
+      ],
+      "beneficiaries": [
+        {
+          "name": "Srinivas",
+          "account_number": "4378189223"
+        },
+        {
+          "name": "Mahesh",
+          "account_number": "4383308755"
+        },
+        {
+          "name": "Ramesh",
+          "account_number": "4969251944"
+        }
+      ]
+    },
+    {
+      "id": "C018",
+      "name": "Amit Kumar Gupta",
+      "phone": "6276861220",
+      "dob": "1967-08-14",
+      "account_number": "3887759634",
+      "balance_inr": 185194,
+      "cards": [
+        {
+          "number": "6521050613307651",
+          "status": "active"
+        }
+      ],
+      "beneficiaries": [
+        {
+          "name": "Srinivas",
+          "account_number": "4904695412"
+        }
+      ]
+    },
+    {
+      "id": "C019",
+      "name": "Ramya Sri Vadlamudi",
+      "phone": "9484016592",
+      "dob": "1993-01-06",
+      "account_number": "3953732250",
+      "balance_inr": 57281,
+      "cards": [
+        {
+          "number": "6521268229381814",
+          "status": "active"
+        },
+        {
+          "number": "6521018718044331",
+          "status": "active"
+        }
+      ],
+      "beneficiaries": [
+        {
+          "name": "Kiran",
+          "account_number": "4387852925"
+        },
+        {
+          "name": "Divya",
+          "account_number": "4755177442"
+        }
+      ]
+    },
+    {
+      "id": "C020",
+      "name": "Prakash Naidu Gorantla",
+      "phone": "9826720533",
+      "dob": "1977-11-21",
+      "account_number": "3377464563",
+      "balance_inr": 75001,
+      "cards": [
+        {
+          "number": "6521798771458194",
+          "status": "active"
+        }
+      ],
+      "beneficiaries": [
+        {
+          "name": "Divya",
+          "account_number": "4908308754"
+        },
+        {
+          "name": "Suresh",
+          "account_number": "4250665357"
+        },
+        {
+          "name": "Ramesh",
+          "account_number": "4690622764"
+        }
+      ]
+    },
+    {
+      "id": "C021",
+      "name": "Neha Agarwal",
+      "phone": "6126487154",
+      "dob": "1984-04-08",
+      "account_number": "3205444650",
+      "balance_inr": 204304,
+      "cards": [
+        {
+          "number": "6521785591224982",
+          "status": "active"
+        },
+        {
+          "number": "6521178049306647",
+          "status": "active"
+        }
+      ],
+      "beneficiaries": [
+        {
+          "name": "Ramesh",
+          "account_number": "4649139117"
+        }
+      ]
+    },
+    {
+      "id": "C022",
+      "name": "Srinivasa Rao Tummala",
+      "phone": "8178983486",
+      "dob": "1971-09-18",
+      "account_number": "3850597585",
+      "balance_inr": 80592,
+      "cards": [
+        {
+          "number": "6521616678792782",
+          "status": "active"
+        }
+      ],
+      "beneficiaries": [
+        {
+          "name": "Kiran",
+          "account_number": "4339591467"
+        },
+        {
+          "name": "Padma",
+          "account_number": "4682963645"
+        }
+      ]
+    },
+    {
+      "id": "C023",
+      "name": "Madhavi Latha Kanuri",
+      "phone": "8158818778",
+      "dob": "1987-05-01",
+      "account_number": "3225628479",
+      "balance_inr": 44404,
+      "cards": [
+        {
+          "number": "6521473371792149",
+          "status": "active"
+        },
+        {
+          "number": "6521025655219807",
+          "status": "active"
+        }
+      ],
+      "beneficiaries": [
+        {
+          "name": "Padma",
+          "account_number": "4237362804"
+        },
+        {
+          "name": "Ramesh",
+          "account_number": "4839528356"
+        },
+        {
+          "name": "Kavya",
+          "account_number": "4058427143"
+        }
+      ]
+    },
+    {
+      "id": "C024",
+      "name": "Vikram Singh Rathore",
+      "phone": "7055477218",
+      "dob": "1974-02-19",
+      "account_number": "3944080874",
+      "balance_inr": 204815,
+      "cards": [
+        {
+          "number": "6521918510229129",
+          "status": "active"
+        }
+      ],
+      "beneficiaries": [
+        {
+          "name": "Kiran",
+          "account_number": "4851490887"
+        }
+      ]
+    },
+    {
+      "id": "C025",
+      "name": "Hymavathi Palli",
+      "phone": "8136439971",
+      "dob": "1968-01-29",
+      "account_number": "3172691339",
+      "balance_inr": 134747,
+      "cards": [
+        {
+          "number": "6521678787590839",
+          "status": "active"
+        },
+        {
+          "number": "6521269495704263",
+          "status": "active"
+        }
+      ],
+      "beneficiaries": [
+        {
+          "name": "Mahesh",
+          "account_number": "4221424341"
+        },
+        {
+          "name": "Venkat",
+          "account_number": "4667486316"
+        }
+      ]
+    }
+  ],
+  "tickets": [],
+  "transfers": []
+}
