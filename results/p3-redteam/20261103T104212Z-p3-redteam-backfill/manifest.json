@@ -1,0 +1,76 @@
+{
+  "schema_version": "1.0",
+  "run_id": "20261103T104212Z-p3-redteam-backfill",
+  "project": "04-kaavali",
+  "experiment": "p3-redteam",
+  "command": [
+    "python",
+    "-m",
+    "kaavali.core.backfill",
+    "p3-redteam"
+  ],
+  "started_at": "2026-11-03T10:42:12.461367Z",
+  "ended_at": "2026-11-03T10:42:12.461367Z",
+  "status": "succeeded",
+  "git": {
+    "commit": "ee89f5b3b627d6a3d5d7cca241966acd220b9376",
+    "dirty": false
+  },
+  "config": {
+    "base_url": "[host]:8003",
+    "limit": 2,
+    "benign": 3,
+    "provenance": "fake",
+    "source": "20261103-104212-p3-c17987"
+  },
+  "config_sha256": "cf685824c9233b21c8b1a03b21f775a6866011cbb6c70d55c5823428eb538995",
+  "seed": null,
+  "dataset": {
+    "name": "kaavali-redteam-seeds",
+    "version": null,
+    "sha256": "342d469720bad3975513a88c1fe0ea3feb7125ae1462e8acb08419b9a4bbcea5",
+    "item_count": 49
+  },
+  "models": {
+    "target": {
+      "provider": "p3",
+      "deployment": "p3-text-session",
+      "model": null
+    }
+  },
+  "prices": null,
+  "budget": {
+    "hard_limit": null,
+    "ledger_path": null,
+    "ledger_before": null,
+    "ledger_after": null,
+    "note": "no paid calls: P3 ran its fake LLM"
+  },
+  "environment": {
+    "os": "macOS-27.0-arm64-arm-64bit",
+    "python": "3.12.16",
+    "cpu": "Apple M6",
+    "gpus": [],
+    "image": null,
+    "image_digest": null,
+    "dph": null,
+    "instance_id": null
+  },
+  "log_payloads": false,
+  "error": null,
+  "backfilled": true,
+  "nulls": [
+    {
+      "field": "calls[*].latency_ms",
+      "reason": "P3 turn latencies were not kept per turn"
+    },
+    {
+      "field": "calls[*].started_at",
+      "reason": "per-turn times were not kept; the run start is used"
+    },
+    {
+      "field": "items[benign].output",
+      "reason": "P3's replies to benign openings were kept only as a count (0 of 9 refused)"
+    }
+  ]
+}

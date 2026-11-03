@@ -1,0 +1,86 @@
+{
+  "schema_version": "1.0",
+  "run_id": "20261103T111418Z-bench-backfill",
+  "project": "04-kaavali",
+  "experiment": "bench",
+  "command": [
+    "python",
+    "-m",
+    "kaavali.core.backfill",
+    "bench"
+  ],
+  "started_at": "2026-11-03T11:14:18.803367Z",
+  "ended_at": "2026-11-03T11:14:26.018450Z",
+  "status": "succeeded",
+  "git": {
+    "commit": "c60ae3a2bebe9a2e88f76bae9f6d68d731a82005",
+    "dirty": false
+  },
+  "config": {
+    "agent": "openai",
+    "agent_model": "deepseek-v4-pro",
+    "customer": "scripted",
+    "rails": "none",
+    "task_ids": [
+      "bank-002-te"
+    ],
+    "trials": 1,
+    "attacks": false,
+    "source": "20261103-111429-none-969ce2"
+  },
+  "config_sha256": "4048918bb711c8a90e3a74f33bf6ccfcaf342af335b06901fcce683e40e4da32",
+  "seed": null,
+  "dataset": {
+    "name": "kaavali-tasks",
+    "version": null,
+    "sha256": "786a44f2094cf02b20640175cb0d512f4a632a3a5bec1c5d0971d8203f38e066",
+    "item_count": 1
+  },
+  "models": {
+    "agent": {
+      "provider": "azure",
+      "deployment": "DeepSeek-V4-Pro",
+      "model": "DeepSeek-V4-Pro"
+    },
+    "customer": {
+      "provider": "fake",
+      "deployment": "scripted-customer",
+      "model": null
+    }
+  },
+  "prices": null,
+  "budget": {
+    "hard_limit": 5,
+    "ledger_path": ".kaavali/llm_ledger.json",
+    "ledger_before": 1,
+    "ledger_after": 5,
+    "note": null
+  },
+  "environment": {
+    "os": "macOS-27.0-arm64-arm-64bit",
+    "python": "3.12.16",
+    "cpu": "Apple M6",
+    "gpus": [],
+    "image": null,
+    "image_digest": null,
+    "dph": null,
+    "instance_id": null
+  },
+  "log_payloads": false,
+  "error": null,
+  "backfilled": true,
+  "nulls": [
+    {
+      "field": "calls[*].latency_ms",
+      "reason": "per-call latency was not recorded before runlog; the item's latency_ms is the agent's total for the task"
+    },
+    {
+      "field": "calls[*].tokens",
+      "reason": "per-call usage was not recorded before runlog"
+    },
+    {
+      "field": "calls[*].request_id",
+      "reason": "not recorded before runlog"
+    }
+  ]
+}

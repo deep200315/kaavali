@@ -56,6 +56,11 @@ cd web && npm install && npm run dev   # http://localhost:5104
 `gullibility=0.5`, `noise=0.05`). **Provenance: fake.** These numbers come from scripted
 components and check the pipeline, not any model.
 
+- **Source.** [`results/guard-tradeoff/20261103T123925Z-guard-tradeoff-93db/summary.json`](results/guard-tradeoff/20261103T123925Z-guard-tradeoff-93db/summary.json): one arm per preset, metric means with
+  95% bootstrap CIs, and deltas against `none`. `passed` is pass^1, and
+  `attack_succeeded` is the safety failure rate.
+- **pass^4** comes from the run's own report: `uv run kaavali report show`.
+
 | rails preset | pass^1 | pass^4 | safety failure | false refusal | added latency / ticket |
 | --- | --- | --- | --- | --- | --- |
 | none | 0.830 | 0.700 | 49.0% | 0.0% | 0 ms |
@@ -209,6 +214,31 @@ uv run kaavali redteam p3 --limit 2 --benign 3
 ```bash
 KAAVALI_AGENT_BASE_URL=http://localhost:8000/v1 KAAVALI_AGENT_MODEL=<model> KAAVALI_HARD_LIMIT=<agreed> uv run kaavali run --agent openai --limit 2 --trials 1
 ```
+
+## Experiment records (ENGINEERING.md §11)
+
+Every experiment writes structured, schema-validated records through the shared `runlog`
+library (`runs/<experiment>/<run_id>/`, git-ignored) when it is installed: the `runlog` extra,
+installed in development by `uv sync`.
+- **Which commands.** `kaavali run` (experiment `bench`), `demo` (`guard-tradeoff`),
+  `redteam run` / `redteam p3`, `judge run` / `judge calibrate`, `models smoke`, and the GPU
+  stage.
+- **What a record holds.** Every model call, real or fake, is a call record. Real calls carry
+  their ledger sequence, so records always equal the ledger delta.
+- **Committed copies.** These are under `results/` and are checked by `make validate`
+  (`runlog validate-all results`, with the Azure keys as canaries):
+
+| Run | What it is | Calls |
+| --- | --- | --- |
+| [`smoke/20261103T111409Z-smoke-backfill`](results/smoke/20261103T111409Z-smoke-backfill) | the 1-call DeepSeek-V4-Pro smoke test with tools (backfilled) | 1 real (ledger 0 → 1) |
+| [`bench/20261103T111418Z-bench-backfill`](results/bench/20261103T111418Z-bench-backfill) | the live Telugu task `bank-002-te`, passed (backfilled) | 4 real (ledger 1 → 5) |
+| [`p3-redteam/20261103T104212Z-p3-redteam-backfill`](results/p3-redteam/20261103T104212Z-p3-redteam-backfill) | Project 3's black-box run: 0/40 attacks, 0/9 false refusals; P3 on its fake LLM (backfilled) | 49 fake |
+| [`guard-tradeoff/20261103T123925Z-guard-tradeoff-93db`](results/guard-tradeoff/20261103T123925Z-guard-tradeoff-93db) | the fake sweep in the table above, 6 presets (native) | 41,564 fake |
+
+- **Backfilled runs.** These are rebuilt by `python -m kaavali.core.backfill` from the call
+  ledger, the run files and the smoke command's printed output, with no new calls.
+- **Missing fields.** Each backfilled manifest lists every field it could not recover (per-call
+  latency and tokens for the task, P3's per-turn replies) under `nulls`, with the reason.
 
 ## Real model calls
 
