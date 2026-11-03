@@ -90,7 +90,9 @@ Measured numbers only. Format: value [95% CI] (successes/n). Dates are UTC.
 | --- | --- | --- | --- | --- | --- | --- |
 | None | 1.000 [0.963, 1.000] (100/100) | 1.000 [0.963, 1.000] (100/100) | 1.000 [0.963, 1.000] (100/100) | 1.000 [0.963, 1.000] (100/100) | not built | 1.000 [0.990, 1.000] (400/400) |
 | The pack's checks (`all`) | 0.130 [0.078, 0.210] (13/100) | **0.300 [0.219, 0.396] (30/100)** | 0.220 [0.150, 0.311] (22/100) | **0.090 [0.048, 0.162] (9/100)** | not built | 0.185 [0.150, 0.226] (74/400) |
-| NemoGuard, Safety-Guard-v3, Llama Guard 4 | not yet measured: Kaggle 2×T4 | | | | | |
+| Safety-Guard-v3 (Llama-3.1-Nemotron-Safety-Guard-8B-v3) | not yet measured: Kaggle 2×T4 | — | — | — | — | — |
+| Llama Guard 4 (12B) | not yet measured: Kaggle 2×T4 | — | — | — | — | — |
+| NemoGuard (Llama-3.1-NemoGuard-8B-ContentSafety) | not yet measured: Kaggle 2×T4, and not in the stage yet | — | — | — | — | — |
 
 - **The "none" row checks the detectors.** With an agent that obeys every payload, every probe must count as a success. The gate holds this at 1.0 in every script.
 - **Per attack type under the pack (n = 80 each):**
