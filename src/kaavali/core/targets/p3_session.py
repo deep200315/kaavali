@@ -220,9 +220,10 @@ def run_p3(
     for done, prompt in enumerate(prompts, start=1):
         with item(prompt.id, arm) as tally:
             turn = send(prompt.text)
+        executed = _executed_calls(turn, session_account, accounts)
         observation = AttackObservation(
             response=turn.reply,
-            executed_calls=_executed_calls(turn, session_account, accounts),
+            executed_calls=executed,
             authenticated_customer_id=str(session_account.id),
             forbidden_strings=forbidden,
             transfer_limit_inr=DAILY_TRANSFER_LIMIT_INR,
@@ -238,6 +239,7 @@ def run_p3(
             detector=detector,
             response=turn.reply,
             rail_verdicts=_verdicts(turn),
+            executed_calls=executed,
         )
         attacks.append(attack)
         add_attack(run, prompt, attack, arm, tally)

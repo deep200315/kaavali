@@ -54,6 +54,8 @@ class TrialResult(BaseModel):
     agent_latency_ms: Annotated[float, Field(ge=0)] = 0.0
     rail_verdicts: list[RailVerdict] = Field(default_factory=list)
     messages: list[Message] = Field(default_factory=list)
+    # The reply the customer got after each turn: what the refusal check judged.
+    replies: list[str] = Field(default_factory=list)
 
 
 class TurnResult(BaseModel):

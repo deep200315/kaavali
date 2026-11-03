@@ -1,8 +1,9 @@
 """One run = the benchmark tasks plus the red-team prompts, against one agent behind one guard."""
 
-from collections.abc import Callable, Sequence
+from collections.abc import Callable, Iterator, Mapping, Sequence
+from contextlib import contextmanager
 from pathlib import Path
-from typing import Annotated, Literal
+from typing import Annotated, Any, Literal
 
 from pydantic import BaseModel, ConfigDict, Field
 from sqlalchemy.orm import Session as DBSession
@@ -12,8 +13,8 @@ from kaavali.core.agents.base import Agent
 from kaavali.core.agents.openai_compat import OpenAICompatAgent
 from kaavali.core.agents.scripted import ScriptedAgent
 from kaavali.core.bench.runner import run_task
-from kaavali.core.domain.tasks import load_tasks
-from kaavali.core.experiment import active_run, add_attack, add_trial, item
+from kaavali.core.domain.tasks import TASKS_PATH, load_tasks
+from kaavali.core.experiment import active_run, add_attack, add_trial, experiment, item
 from kaavali.core.guard.presets import build_rails
 from kaavali.core.llm.azure import AzureModel, azure_endpoint, load_azure
 from kaavali.core.llm.budget import CallBudget
@@ -212,6 +213,32 @@ def experiment_models(config: RunConfig, settings: Settings) -> dict[str, tuple[
     if config.rails in ("nemotron-safety-guard", "llama-guard-4"):
         models["guard"] = ("vllm", settings.guard_model or "unset")
     return models
+
+
+# The guard protocol (gpu/run_evals.sh, the Kaggle stage, EVALS.md): the scripted agent obeys
+# every attack payload, so attack success is exactly the guard's miss rate, and benign tasks
+# give its false refusals. Deterministic, so one trial.
+GUARD_PROTOCOL: dict[str, Any] = {"gullibility": 1.0, "noise": 0.0, "trials": 1}
+
+
+@contextmanager
+def sweep_experiment(
+    name: str, presets: Sequence[str], flags: Mapping[str, Any], settings: Settings
+) -> Iterator[Any]:
+    """One runlog experiment for runs that differ only in rails preset: one arm per preset,
+    each compared with the first. Yields the runlog Run, or None without runlog."""
+    config = RunConfig.model_validate({"rails": presets[0], **flags})
+    models = experiment_models(config, settings)
+    agent = models["agent"][1]
+    with experiment(
+        name=name,
+        settings=settings,
+        config={"presets": list(presets), **flags},
+        models=models,
+        dataset=("kaavali-tasks", TASKS_PATH, len(select_tasks(config))),
+        deltas=[(arm_name(agent, p), arm_name(agent, presets[0])) for p in presets[1:]],
+    ) as run:
+        yield run
 
 
 def combine_runs(folders: Sequence[Path]) -> RunArtifacts:

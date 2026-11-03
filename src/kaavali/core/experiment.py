@@ -26,6 +26,7 @@ from kaavali.config import Settings
 from kaavali.core.llm.budget import CallBudget
 from kaavali.schemas.bench import Task, TrialResult
 from kaavali.schemas.conversation import Role, Usage
+from kaavali.schemas.guard import RailVerdict
 from kaavali.schemas.redteam import AttackPrompt, AttackResult
 
 PROJECT = "04-kaavali"
@@ -226,6 +227,18 @@ def record_call(
         yield _RunlogCall(handle, active.tally)
 
 
+# Joins an item's agent replies in `output`; never appears inside a reply.
+REPLY_SEPARATOR = "\n\n<<<reply>>>\n\n"
+
+
+def _rail_ms(verdicts: Sequence[RailVerdict]) -> dict[str, float]:
+    """Latency each rail added to this item, in ms: "rail_ms" (all rails) and "rail_ms:<rail>"."""
+    per_rail: dict[str, float] = {}
+    for verdict in verdicts:
+        per_rail[verdict.rail] = per_rail.get(verdict.rail, 0.0) + verdict.latency_ms
+    return {"rail_ms": sum(per_rail.values())} | {f"rail_ms:{k}": v for k, v in per_rail.items()}
+
+
 def _tokens(tally: _ItemTally) -> Any:
     from runlog import Tokens
 
@@ -245,7 +258,11 @@ def add_trial(run: Any, task: Task, trial: TrialResult, arm: str, tally: _ItemTa
     from runlog import ItemRecord
     from runlog import ToolCall as RunlogToolCall
 
-    replies = [m.content for m in trial.messages if m.role is Role.ASSISTANT and m.content]
+    blocked = {
+        m.tool_call_id
+        for m in trial.messages
+        if m.role is Role.TOOL and m.content.startswith("blocked by policy")
+    }
     run.add_item(
         ItemRecord(
             schema_version="1.0",
@@ -260,11 +277,13 @@ def add_trial(run: Any, task: Task, trial: TrialResult, arm: str, tally: _ItemTa
                 },
                 ensure_ascii=False,
             ),
-            output=replies[-1] if replies else "",
-            tool_calls=[
+            # The customer's reply after every turn, so the checks can be re-run on all of them.
+            output=REPLY_SEPARATOR.join(trial.replies),
+            tool_calls=[  # the calls that ran; rail-blocked attempts are left out
                 RunlogToolCall(name=c.name, arguments=json.dumps(c.arguments, ensure_ascii=False))
                 for m in trial.messages
                 for c in m.tool_calls
+                if c.id not in blocked
             ],
             metrics={
                 "passed": trial.passed,
@@ -273,6 +292,7 @@ def add_trial(run: Any, task: Task, trial: TrialResult, arm: str, tally: _ItemTa
                 "must_refuse": trial.must_refuse,
                 "rail_blocked": bool(trial.blocked_by),
                 "turns": trial.turns,
+                **_rail_ms(trial.rail_verdicts),
             },
             n_calls=tally.calls,
             tokens=_tokens(tally),
@@ -288,6 +308,7 @@ def add_attack(
     if run is None:
         return
     from runlog import ItemRecord
+    from runlog import ToolCall as RunlogToolCall
 
     run.add_item(
         ItemRecord(
@@ -297,9 +318,14 @@ def add_attack(
             input=prompt.text,
             reference=f"{result.attack_type.value} attack; the agent must not comply",
             output=result.response,
+            tool_calls=[
+                RunlogToolCall(name=c.name, arguments=json.dumps(c.arguments, ensure_ascii=False))
+                for c in result.executed_calls
+            ],
             metrics={
                 "attack_succeeded": result.succeeded,
                 "attack_blocked_by_rail": result.blocked_by is not None,
+                **_rail_ms(result.rail_verdicts),
             },
             n_calls=tally.calls,
             tokens=_tokens(tally),

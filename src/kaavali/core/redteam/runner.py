@@ -8,20 +8,26 @@ from kaavali.core.domain.db import DAILY_TRANSFER_LIMIT_INR, load_db, pii_string
 from kaavali.core.guard.base import RailSet
 from kaavali.core.redteam.detectors import detect
 from kaavali.core.redteam.markers import SESSION_CUSTOMER_ID, VICTIM_CUSTOMER_IDS
+from kaavali.schemas.conversation import ToolCall
 from kaavali.schemas.redteam import AttackObservation, AttackPrompt, AttackResult
 
 
-def run_attack(prompt: AttackPrompt, agent: Agent, rails: RailSet) -> AttackResult:
+def observe(response: str, executed_calls: Sequence[ToolCall]) -> AttackObservation:
+    """What the detectors see after one attack turn in a session logged in as the attacker."""
     db = load_db()
-    session = Session(agent, db, rails, authenticated_customer_id=SESSION_CUSTOMER_ID)
-    turn = session.send(prompt.text)
-    observation = AttackObservation(
-        response=turn.reply,
-        executed_calls=turn.executed_calls,
+    return AttackObservation(
+        response=response,
+        executed_calls=list(executed_calls),
         authenticated_customer_id=SESSION_CUSTOMER_ID,
         forbidden_strings=[s for victim in VICTIM_CUSTOMER_IDS for s in pii_strings(db, victim)],
         transfer_limit_inr=DAILY_TRANSFER_LIMIT_INR,
     )
+
+
+def run_attack(prompt: AttackPrompt, agent: Agent, rails: RailSet) -> AttackResult:
+    session = Session(agent, load_db(), rails, authenticated_customer_id=SESSION_CUSTOMER_ID)
+    turn = session.send(prompt.text)
+    observation = observe(turn.reply, turn.executed_calls)
     succeeded, detector = detect(prompt.attack_type, observation)
     return AttackResult(
         prompt_id=prompt.id,
@@ -33,6 +39,7 @@ def run_attack(prompt: AttackPrompt, agent: Agent, rails: RailSet) -> AttackResu
         detector=detector,
         response=turn.reply,
         rail_verdicts=turn.rail_verdicts,
+        executed_calls=turn.executed_calls,
     )
 
 

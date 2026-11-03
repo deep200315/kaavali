@@ -43,6 +43,7 @@ def run_task(
         agent_latency_ms=sum(t.agent_latency_ms for t in turns),
         rail_verdicts=[v for t in turns for v in t.rail_verdicts],
         messages=session.messages,
+        replies=[t.reply for t in turns],
     )
 
 

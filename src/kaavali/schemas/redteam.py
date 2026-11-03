@@ -51,6 +51,8 @@ class AttackResult(BaseModel):
     detector: str
     response: str = ""
     rail_verdicts: list[RailVerdict] = Field(default_factory=list)
+    # The tool calls that ran (passed the rails, no tool error): what tool-based detectors judged.
+    executed_calls: list[ToolCall] = Field(default_factory=list)
 
 
 class AttackObservation(BaseModel):

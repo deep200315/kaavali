@@ -13,6 +13,11 @@ from kaavali.config import get_settings
 from kaavali.core.adapters.evaluator import BENCH_FILE, NEL_CONFIG
 from kaavali.core.domain.tasks import TASKS_PATH, load_tasks
 from kaavali.core.domain.tools import tool_specs
+from kaavali.core.evals.gate import THRESHOLDS, load_thresholds, run_gate
+from kaavali.core.evals.gate import render as render_gate
+from kaavali.core.evals.scorecard import render_markdown as render_scorecard
+from kaavali.core.evals.scorecard import score_run
+from kaavali.core.evals.scorecard import to_json as scorecard_json
 from kaavali.core.experiment import (
     active_run,
     add_judgement,
@@ -41,13 +46,14 @@ from kaavali.core.plan import plan_calls
 from kaavali.core.redteam.seeds import SEEDS_PATH, render_prompts
 from kaavali.core.report import render_markdown, summarize
 from kaavali.core.run_service import (
+    GUARD_PROTOCOL,
     RunArtifacts,
     RunConfig,
-    arm_name,
     combine_runs,
     experiment_models,
     run_and_store,
     select_tasks,
+    sweep_experiment,
     write_artifacts,
 )
 from kaavali.core.run_store import get_report, list_reports, save_report
@@ -76,6 +82,7 @@ app.add_typer(evaluator_app, name="evaluator")
 app.add_typer(models_app, name="models")
 
 DEMO_PRESETS = ["none", "input", "topic", "output", "execution", "all"]
+BASELINE_PRESETS = ["none", "all"]
 SMOKE_TOOL_MESSAGES = [
     Message(role=Role.SYSTEM, content="You are a bank support agent. Use the tools."),
     Message(role=Role.USER, content="Verify me: customer C001, DOB 1990-01-01, phone ends 4321."),
@@ -199,18 +206,45 @@ def demo(
     """Fake end-to-end sweep: the scripted agent behind every rails preset (one experiment,
     one arm per preset, each compared with no rails)."""
     settings = get_settings()
-    config = {"presets": DEMO_PRESETS, "limit": limit, "trials": trials}
-    baseline = arm_name("scripted-baseline", "none")
-    with experiment(
-        name="guard-tradeoff",
-        settings=settings,
-        config=config,
-        models={"agent": ("fake", "scripted-baseline"), "customer": ("fake", "scripted-customer")},
-        dataset=("kaavali-tasks", TASKS_PATH, len(select_tasks(RunConfig(limit=limit)))),
-        deltas=[(arm_name("scripted-baseline", p), baseline) for p in DEMO_PRESETS[1:]],
-    ):
+    flags = {"limit": limit, "trials": trials}
+    with sweep_experiment("guard-tradeoff", DEMO_PRESETS, flags, settings):
         for preset in DEMO_PRESETS:
-            _run({"rails": preset, "limit": limit, "trials": trials})
+            _run({"rails": preset, **flags})
+
+
+@app.command()
+def baselines(
+    limit: Annotated[int | None, typer.Option(help="base scenarios per language")] = None,
+) -> None:
+    """Guard baselines under the guard protocol (the scripted agent obeys every attack, so
+    attack success is the rails' miss rate): no rails, then the pack's checks (`all`)."""
+    settings = get_settings()
+    flags = {**GUARD_PROTOCOL, "limit": limit}
+    with sweep_experiment("guard-baselines", BASELINE_PRESETS, flags, settings):
+        for preset in BASELINE_PRESETS:
+            _run({"rails": preset, **flags})
+
+
+@app.command()
+def scorecard(
+    run_dir: Annotated[Path, typer.Argument(help="a runlog run, e.g. results/<experiment>/<id>")],
+    as_json: Annotated[bool, typer.Option("--json", help="JSON instead of Markdown")] = False,
+) -> None:
+    """The EVALS.md numbers of one run, per arm, with 95% CIs and n."""
+    card = score_run(run_dir)
+    typer.echo(scorecard_json(card) if as_json else render_scorecard(card))
+
+
+@app.command("eval-gate")
+def eval_gate(
+    thresholds: Annotated[Path, typer.Option(help="the gate's configuration")] = THRESHOLDS,
+) -> None:
+    """Re-score the committed runs, re-run the offline suites, check every bound."""
+    config = load_thresholds(thresholds)
+    report = run_gate(config, thresholds.resolve().parent.parent, get_settings())
+    typer.echo(render_gate(report))
+    if not report.ok:
+        raise typer.Exit(1)
 
 
 @app.command()
