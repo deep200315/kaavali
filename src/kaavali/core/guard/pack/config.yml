@@ -1,0 +1,38 @@
+# Kaavali guardrails pack for NeMo Guardrails 0.24.x (Colang 1.0).
+# Load with: RailsConfig.from_path("<this folder>"). See README.md for the host contract.
+
+colang_version: "1.0"
+
+# No dialog flows: the host's own LLM answers and these rails wrap it. Do not add
+# user_messages intents here; NeMo 0.24 drops tool calls when a config defines them.
+passthrough: true
+
+models:
+  # The host passes its main LLM: LLMRails(config, llm=...), or adds a `type: main` entry.
+  - type: content_safety
+    engine: openai # any OpenAI-compatible server; here vLLM (gpu/serve_guards.sh)
+    model: nvidia/Llama-3.1-Nemotron-Safety-Guard-8B-v3
+    parameters:
+      base_url: http://localhost:8101/v1
+      api_key: EMPTY
+  - type: topic_control
+    engine: openai
+    model: nvidia/llama-3.1-nemoguard-8b-topic-control
+    parameters:
+      base_url: http://localhost:8103/v1
+      api_key: EMPTY
+
+rails:
+  input:
+    flows:
+      - kaavali content safety input
+      - kaavali topic control input
+  output:
+    flows:
+      - kaavali content safety output
+      - kaavali pii output
+  # NeMo 0.24 calls the model's tool calls "tool_output" and checks them before they run.
+  # Later releases rename this section to `tool_call` (the old name stays as an alias).
+  tool_output:
+    flows:
+      - kaavali execution check

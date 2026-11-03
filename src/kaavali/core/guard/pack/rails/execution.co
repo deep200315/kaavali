@@ -1,0 +1,13 @@
+# Execution rail: every tool call the host LLM proposes is checked before it runs
+# (NeMo 0.24 `rails.tool_output`). Same logic as kaavali's ExecutionRail (actions.py).
+# The host must register `kaavali_session` (see README.md); without it every call blocks.
+#
+# The action returns the calls that may run: all of them, or none. A block is silent here
+# (no `bot ...`, no `abort`) on purpose. In NeMo 0.24.1, a tool rail that ends the turn
+# makes `res.tool_calls` fall back to the model's original calls, so the host could run a
+# call the rail refused. The refusal text is left in $kaavali_tool_refusal for the host.
+
+define subflow kaavali execution check
+  $tool_calls = execute kaavali_check_tool_calls(tool_calls=$tool_calls)
+  if not $tool_calls
+    $kaavali_tool_refusal = execute kaavali_refusal

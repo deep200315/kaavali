@@ -1,0 +1,11 @@
+# Used by `docker build -f gpu/Dockerfile .` (BuildKit reads <Dockerfile>.dockerignore).
+.git
+.venv
+.kaavali
+**/__pycache__
+*.db
+web/node_modules
+web/dist
+gpu/.venv-vllm
+gpu/results
+gpu/logs

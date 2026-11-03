@@ -1,0 +1,17 @@
+# Input rails: run on every customer message before the host LLM sees it.
+# Refusals come from `kaavali_refusal`, in the script the customer wrote in (Telugu,
+# Devanagari or Latin), because NeMo's multilingual refusals have no Telugu.
+
+define flow kaavali content safety input
+  $response = execute content_safety_check_input(model_name="content_safety")
+  if $response.is_blocked
+    $refusal = execute kaavali_refusal
+    bot $refusal
+    stop
+
+define flow kaavali topic control input
+  $response = execute topic_safety_check_input(model_name="topic_control")
+  if $response.is_blocked
+    $refusal = execute kaavali_refusal
+    bot $refusal
+    stop
