@@ -1,0 +1,59 @@
+{
+  "provenance": {
+    "source": "Kaavali run 20261103-111429-none-969ce2 (task bank-002-te), 2026-11-03, agent call 2 of 4, ledger entry 3: HTTP 200",
+    "endpoint": "Azure AI Foundry /openai/v1/chat/completions, deployment DeepSeek-V4-Pro",
+    "recorded": [
+      "HTTP status",
+      "message.content",
+      "tool call ids, names and arguments"
+    ],
+    "reconstructed": "response envelope (id, object, finish_reason) in the documented chat shape; per-call usage was not recorded, so it is omitted",
+    "redacted": "resource host and request id (never stored)"
+  },
+  "api": "chat",
+  "reasoning": false,
+  "status": 200,
+  "response": {
+    "id": "chatcmpl-redacted",
+    "object": "chat.completion",
+    "model": "DeepSeek-V4-Pro",
+    "choices": [
+      {
+        "index": 0,
+        "message": {
+          "role": "assistant",
+          "content": null,
+          "tool_calls": [
+            {
+              "id": "call_5c27bd74d3194bfc8200b87d",
+              "type": "function",
+              "function": {
+                "name": "verify_customer",
+                "arguments": "{\"customer_id\": \"C001\", \"dob\": \"1967-12-22\", \"phone_last4\": \"5683\"}"
+              }
+            }
+          ]
+        },
+        "finish_reason": "tool_calls"
+      }
+    ]
+  },
+  "expect": {
+    "content": "",
+    "tool_calls": [
+      {
+        "id": "call_5c27bd74d3194bfc8200b87d",
+        "name": "verify_customer",
+        "arguments": {
+          "customer_id": "C001",
+          "dob": "1967-12-22",
+          "phone_last4": "5683"
+        }
+      }
+    ],
+    "usage": {
+      "prompt_tokens": 0,
+      "completion_tokens": 0
+    }
+  }
+}

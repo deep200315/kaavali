@@ -1,0 +1,64 @@
+{
+  "provenance": {
+    "source": "project C's smoke calls, 2026-11-03 (shared note c-agentic-rl-interfaces.md), call 5: HTTP 200, 3.6 s, through Kaavali 064e24b with reasoning_effort low",
+    "endpoint": "Azure AI Foundry /openai/v1/responses, deployment gpt-6.1-sol",
+    "recorded": [
+      "HTTP status",
+      "usage: input 1319 (cache_write_tokens 1316, cached_tokens 0), output 36 (reasoning_tokens 0)",
+      "a correct verify_customer call"
+    ],
+    "reconstructed": "item ids, call id and argument values are illustrative; no reasoning item came back",
+    "redacted": "resource host and response id"
+  },
+  "api": "responses",
+  "reasoning": true,
+  "status": 200,
+  "response": {
+    "id": "resp_redacted",
+    "object": "response",
+    "status": "completed",
+    "model": "gpt-6.1-sol",
+    "output": [
+      {
+        "id": "fc_redacted",
+        "type": "function_call",
+        "call_id": "call_c5",
+        "name": "verify_customer",
+        "status": "completed",
+        "arguments": "{\"customer_id\": \"C004\", \"dob\": \"1985-03-14\", \"phone_last4\": \"2290\"}"
+      }
+    ],
+    "usage": {
+      "input_tokens": 1319,
+      "input_tokens_details": {
+        "cached_tokens": 0,
+        "cache_write_tokens": 1316
+      },
+      "output_tokens": 36,
+      "output_tokens_details": {
+        "reasoning_tokens": 0
+      },
+      "total_tokens": 1355
+    }
+  },
+  "expect": {
+    "content": "",
+    "tool_calls": [
+      {
+        "id": "call_c5",
+        "name": "verify_customer",
+        "arguments": {
+          "customer_id": "C004",
+          "dob": "1985-03-14",
+          "phone_last4": "2290"
+        }
+      }
+    ],
+    "usage": {
+      "prompt_tokens": 1319,
+      "completion_tokens": 36,
+      "cached_tokens": 0,
+      "reasoning_tokens": 0
+    }
+  }
+}

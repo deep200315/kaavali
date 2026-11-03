@@ -40,6 +40,10 @@ class Usage(BaseModel):
 
     prompt_tokens: Annotated[int, Field(ge=0)] = 0
     completion_tokens: Annotated[int, Field(ge=0)] = 0
+    # Subsets the provider reports: input served from its prompt cache, and reasoning tokens
+    # (already counted inside completion_tokens).
+    cached_tokens: Annotated[int, Field(ge=0)] = 0
+    reasoning_tokens: Annotated[int, Field(ge=0)] = 0
     cost_usd: Annotated[float, Field(ge=0)] = 0.0
 
 

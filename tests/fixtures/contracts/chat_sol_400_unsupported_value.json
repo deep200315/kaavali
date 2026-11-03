@@ -1,0 +1,26 @@
+{
+  "provenance": {
+    "source": "project C's smoke calls, 2026-11-03 (shared note c-agentic-rl-interfaces.md), call 4: HTTP 400",
+    "endpoint": "Azure AI Foundry /openai/v1/chat/completions, deployment gpt-6.1-sol",
+    "recorded": [
+      "HTTP status",
+      "error code",
+      "error message, verbatim"
+    ],
+    "reconstructed": "the {error: {code, message}} envelope in the documented error shape",
+    "redacted": "resource host and request id"
+  },
+  "api": "chat",
+  "reasoning": true,
+  "status": 400,
+  "response": {
+    "error": {
+      "code": "unsupported_value",
+      "message": "Unsupported value: 'reasoning_effort' does not support 'none' with this model. Supported values are: 'low', 'medium', 'high', and 'xhigh'.",
+      "type": "invalid_request_error"
+    }
+  },
+  "expect": {
+    "error_contains": "Unsupported value: 'reasoning_effort' do"
+  }
+}

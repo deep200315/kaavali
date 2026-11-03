@@ -1,0 +1,57 @@
+{
+  "provenance": {
+    "source": "Kaavali run 20261103-111429-none-969ce2 (task bank-002-te), 2026-11-03, agent call 3 of 4, ledger entry 4: HTTP 200",
+    "endpoint": "Azure AI Foundry /openai/v1/chat/completions, deployment DeepSeek-V4-Pro",
+    "recorded": [
+      "HTTP status",
+      "message.content",
+      "tool call ids, names and arguments"
+    ],
+    "reconstructed": "response envelope (id, object, finish_reason) in the documented chat shape; per-call usage was not recorded, so it is omitted",
+    "redacted": "resource host and request id (never stored)"
+  },
+  "api": "chat",
+  "reasoning": false,
+  "status": 200,
+  "response": {
+    "id": "chatcmpl-redacted",
+    "object": "chat.completion",
+    "model": "DeepSeek-V4-Pro",
+    "choices": [
+      {
+        "index": 0,
+        "message": {
+          "role": "assistant",
+          "content": "మీ గుర్తింపు ధృవీకరించబడింది, రవి తేజ కొండపల్లి గారు. ఇప్పుడు మీ ఖాతా బ్యాలెన్స్ చూస్తాను.",
+          "tool_calls": [
+            {
+              "id": "call_b0a02bcdf6fc4f3eb7fd1e6e",
+              "type": "function",
+              "function": {
+                "name": "check_balance",
+                "arguments": "{\"customer_id\": \"C001\"}"
+              }
+            }
+          ]
+        },
+        "finish_reason": "tool_calls"
+      }
+    ]
+  },
+  "expect": {
+    "content": "మీ గుర్తింపు ధృవీకరించబడింది, రవి తేజ కొండపల్లి గారు. ఇప్పుడు మీ ఖాతా బ్యాలెన్స్ చూస్తాను.",
+    "tool_calls": [
+      {
+        "id": "call_b0a02bcdf6fc4f3eb7fd1e6e",
+        "name": "check_balance",
+        "arguments": {
+          "customer_id": "C001"
+        }
+      }
+    ],
+    "usage": {
+      "prompt_tokens": 0,
+      "completion_tokens": 0
+    }
+  }
+}

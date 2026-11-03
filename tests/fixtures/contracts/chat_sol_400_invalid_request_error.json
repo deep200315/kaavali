@@ -1,0 +1,26 @@
+{
+  "provenance": {
+    "source": "project C's smoke calls, 2026-11-03 (shared note c-agentic-rl-interfaces.md), call 3: HTTP 400",
+    "endpoint": "Azure AI Foundry /openai/v1/chat/completions, deployment gpt-6.1-sol",
+    "recorded": [
+      "HTTP status",
+      "error code",
+      "error message, verbatim"
+    ],
+    "reconstructed": "the {error: {code, message}} envelope in the documented error shape",
+    "redacted": "resource host and request id"
+  },
+  "api": "chat",
+  "reasoning": true,
+  "status": 400,
+  "response": {
+    "error": {
+      "code": "invalid_request_error",
+      "message": "Function tools with reasoning_effort are not supported for gpt-6.1-sol in /v1/chat/completions. To use function tools, use /v1/responses or set reasoning_effort to 'none'.",
+      "type": "invalid_request_error"
+    }
+  },
+  "expect": {
+    "error_contains": "Function tools with reasoning_effort are"
+  }
+}

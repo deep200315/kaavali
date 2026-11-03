@@ -51,6 +51,13 @@ def _to_wire(message: Message) -> dict[str, JsonValue]:
     return wire
 
 
+def _detail(usage: dict[str, JsonValue], group: str, field: str) -> int:
+    """A nested usage count such as usage.input_tokens_details.cached_tokens; 0 if absent."""
+    details = usage.get(group)
+    value = details.get(field) if isinstance(details, dict) else None
+    return int(value) if isinstance(value, int | float) else 0
+
+
 def _arguments(raw: JsonValue) -> dict[str, JsonValue]:
     try:
         args = json.loads(raw) if isinstance(raw, str) else raw
@@ -184,8 +191,10 @@ class ChatClient:
             message = _parse_responses_output(data.get("output") or [])
             usage_raw = data.get("usage") or {}
             # output_tokens already includes the reasoning tokens (billed as output).
-            prompt_tokens = int(usage_raw.get("input_tokens", 0))
-            completion_tokens = int(usage_raw.get("output_tokens", 0))
+            prompt_tokens = int(usage_raw.get("input_tokens") or 0)
+            completion_tokens = int(usage_raw.get("output_tokens") or 0)
+            cached = _detail(usage_raw, "input_tokens_details", "cached_tokens")
+            reasoning = _detail(usage_raw, "output_tokens_details", "reasoning_tokens")
         else:
             choice = data["choices"][0]["message"]
             message = Message(
@@ -194,8 +203,10 @@ class ChatClient:
                 tool_calls=_parse_tool_calls(choice.get("tool_calls")),
             )
             usage_raw = data.get("usage") or {}
-            prompt_tokens = int(usage_raw.get("prompt_tokens", 0))
-            completion_tokens = int(usage_raw.get("completion_tokens", 0))
+            prompt_tokens = int(usage_raw.get("prompt_tokens") or 0)
+            completion_tokens = int(usage_raw.get("completion_tokens") or 0)
+            cached = _detail(usage_raw, "prompt_tokens_details", "cached_tokens")
+            reasoning = _detail(usage_raw, "completion_tokens_details", "reasoning_tokens")
         cost = (
             prompt_tokens * self.endpoint.usd_per_m_prompt
             + completion_tokens * self.endpoint.usd_per_m_completion
@@ -203,7 +214,11 @@ class ChatClient:
         return AgentReply(
             message=message,
             usage=Usage(
-                prompt_tokens=prompt_tokens, completion_tokens=completion_tokens, cost_usd=cost
+                prompt_tokens=prompt_tokens,
+                completion_tokens=completion_tokens,
+                cached_tokens=cached,
+                reasoning_tokens=reasoning,
+                cost_usd=cost,
             ),
             latency_ms=latency_ms,
         )

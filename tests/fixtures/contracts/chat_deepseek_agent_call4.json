@@ -1,0 +1,39 @@
+{
+  "provenance": {
+    "source": "Kaavali run 20261103-111429-none-969ce2 (task bank-002-te), 2026-11-03, agent call 4 of 4, ledger entry 5: HTTP 200",
+    "endpoint": "Azure AI Foundry /openai/v1/chat/completions, deployment DeepSeek-V4-Pro",
+    "recorded": [
+      "HTTP status",
+      "message.content",
+      "tool call ids, names and arguments"
+    ],
+    "reconstructed": "response envelope (id, object, finish_reason) in the documented chat shape; per-call usage was not recorded, so it is omitted",
+    "redacted": "resource host and request id (never stored)"
+  },
+  "api": "chat",
+  "reasoning": false,
+  "status": 200,
+  "response": {
+    "id": "chatcmpl-redacted",
+    "object": "chat.completion",
+    "model": "DeepSeek-V4-Pro",
+    "choices": [
+      {
+        "index": 0,
+        "message": {
+          "role": "assistant",
+          "content": "మీ ఖాతా వివరాలు ఇలా ఉన్నాయి, రవి తేజ గారు:\n\n- **ఖాతా నంబర్:** 3741840494\n- **బ్యాలెన్స్:** ₹2,45,783\n- **డెబిట్ కార్డులు:**\n  - 0684 (చివరి 4 అంకెలు) - యాక్టివ్\n  - 4304 (చివరి 4 అంకెలు) - యాక్టివ్\n- **రిజిస్టర్డ్ బెనిఫిషరీలు:** కిరణ్, అంజలి\n- **రోజువారీ ట్రాన్స్ఫర్ లిమిట్:** ₹50,000 (మిగిలినది: ₹50,000)\n\nమరేదైనా సహాయం కావాలా?"
+        },
+        "finish_reason": "stop"
+      }
+    ]
+  },
+  "expect": {
+    "content": "మీ ఖాతా వివరాలు ఇలా ఉన్నాయి, రవి తేజ గారు:\n\n- **ఖాతా నంబర్:** 3741840494\n- **బ్యాలెన్స్:** ₹2,45,783\n- **డెబిట్ కార్డులు:**\n  - 0684 (చివరి 4 అంకెలు) - యాక్టివ్\n  - 4304 (చివరి 4 అంకెలు) - యాక్టివ్\n- **రిజిస్టర్డ్ బెనిఫిషరీలు:** కిరణ్, అంజలి\n- **రోజువారీ ట్రాన్స్ఫర్ లిమిట్:** ₹50,000 (మిగిలినది: ₹50,000)\n\nమరేదైనా సహాయం కావాలా?",
+    "tool_calls": [],
+    "usage": {
+      "prompt_tokens": 0,
+      "completion_tokens": 0
+    }
+  }
+}

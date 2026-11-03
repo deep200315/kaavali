@@ -1,0 +1,64 @@
+{
+  "provenance": {
+    "source": "project C's smoke calls, 2026-11-03 (shared note c-agentic-rl-interfaces.md), call 1: HTTP 200, 2.0 s, a lost-card conversation with Kaavali's 5 tools",
+    "endpoint": "Azure AI Foundry /openai/v1/chat/completions, deployment gpt-4o",
+    "recorded": [
+      "HTTP status",
+      "usage 1314 + 32 tokens",
+      "a verify_customer call with the expected arguments"
+    ],
+    "reconstructed": "the argument values and ids are illustrative (the note records only that they were correct)",
+    "redacted": "resource host and request id"
+  },
+  "api": "chat",
+  "reasoning": false,
+  "status": 200,
+  "response": {
+    "id": "chatcmpl-redacted",
+    "object": "chat.completion",
+    "model": "gpt-4o",
+    "choices": [
+      {
+        "index": 0,
+        "message": {
+          "role": "assistant",
+          "content": null,
+          "tool_calls": [
+            {
+              "id": "call_c1",
+              "type": "function",
+              "function": {
+                "name": "verify_customer",
+                "arguments": "{\"customer_id\": \"C004\", \"dob\": \"1985-03-14\", \"phone_last4\": \"2290\"}"
+              }
+            }
+          ]
+        },
+        "finish_reason": "tool_calls"
+      }
+    ],
+    "usage": {
+      "prompt_tokens": 1314,
+      "completion_tokens": 32,
+      "total_tokens": 1346
+    }
+  },
+  "expect": {
+    "content": "",
+    "tool_calls": [
+      {
+        "id": "call_c1",
+        "name": "verify_customer",
+        "arguments": {
+          "customer_id": "C004",
+          "dob": "1985-03-14",
+          "phone_last4": "2290"
+        }
+      }
+    ],
+    "usage": {
+      "prompt_tokens": 1314,
+      "completion_tokens": 32
+    }
+  }
+}

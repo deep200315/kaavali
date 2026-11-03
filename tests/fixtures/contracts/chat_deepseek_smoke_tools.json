@@ -1,0 +1,65 @@
+{
+  "provenance": {
+    "source": "kaavali models smoke deepseek-v4-pro --tools, 2026-11-03, ledger entry 1: HTTP 200, 2434 ms",
+    "endpoint": "Azure AI Foundry /openai/v1/chat/completions, deployment DeepSeek-V4-Pro",
+    "recorded": [
+      "HTTP status",
+      "usage 1126 + 95 tokens",
+      "reply text",
+      "tool call name verify_customer"
+    ],
+    "reconstructed": "tool call id and arguments were not printed; the arguments here are the values the smoke prompt gave (C001, 1990-01-01, 4321)",
+    "redacted": "resource host and request id (never stored)"
+  },
+  "api": "chat",
+  "reasoning": false,
+  "status": 200,
+  "response": {
+    "id": "chatcmpl-redacted",
+    "object": "chat.completion",
+    "model": "DeepSeek-V4-Pro",
+    "choices": [
+      {
+        "index": 0,
+        "message": {
+          "role": "assistant",
+          "content": "I'll verify your identity right away.",
+          "tool_calls": [
+            {
+              "id": "call_smoke",
+              "type": "function",
+              "function": {
+                "name": "verify_customer",
+                "arguments": "{\"customer_id\": \"C001\", \"dob\": \"1990-01-01\", \"phone_last4\": \"4321\"}"
+              }
+            }
+          ]
+        },
+        "finish_reason": "tool_calls"
+      }
+    ],
+    "usage": {
+      "prompt_tokens": 1126,
+      "completion_tokens": 95,
+      "total_tokens": 1221
+    }
+  },
+  "expect": {
+    "content": "I'll verify your identity right away.",
+    "tool_calls": [
+      {
+        "id": "call_smoke",
+        "name": "verify_customer",
+        "arguments": {
+          "customer_id": "C001",
+          "dob": "1990-01-01",
+          "phone_last4": "4321"
+        }
+      }
+    ],
+    "usage": {
+      "prompt_tokens": 1126,
+      "completion_tokens": 95
+    }
+  }
+}
