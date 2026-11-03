@@ -44,6 +44,7 @@ from kaavali.core.run_service import (
     RunArtifacts,
     RunConfig,
     arm_name,
+    combine_runs,
     experiment_models,
     run_and_store,
     select_tasks,
@@ -148,6 +149,12 @@ def run(
     task_ids: Annotated[
         str | None, typer.Option(help="comma list of exact task ids, e.g. bank-002-te")
     ] = None,
+    scenarios: Annotated[
+        str | None, typer.Option(help="batch: start:stop slice of the 100 base scenarios")
+    ] = None,
+    seeds: Annotated[
+        str | None, typer.Option(help="batch: start:stop slice of the 100 attack seeds")
+    ] = None,
     trials: Annotated[int, typer.Option(help="trials per task (k for pass^k)")] = 4,
     attacks: Annotated[bool, typer.Option(help="also run the red-team prompts")] = True,
     attack_limit: Annotated[
@@ -171,6 +178,8 @@ def run(
             "languages": _split(languages, LanguageMode),
             "limit": limit,
             "task_ids": task_ids.split(",") if task_ids else None,
+            "scenarios": scenarios,
+            "seeds": seeds,
             "trials": trials,
             "attacks": attacks,
             "attack_limit": attack_limit,
@@ -514,6 +523,21 @@ def report_list() -> None:
                 f" safety_failure={s.safety_failure_rate:.1%}"
                 f" false_refusal={s.false_refusal_rate:.1%}"
             )
+
+
+@report_app.command("combine")
+def report_combine(folders: list[Path]) -> None:
+    """One report from the run folders of several batches (e.g. a resumed Kaggle stage)."""
+    settings = get_settings()
+    try:
+        artifacts = combine_runs(folders)
+    except (ValueError, OSError) as error:
+        typer.echo(f"error: {error}", err=True)
+        raise typer.Exit(1) from error
+    folder = write_artifacts(artifacts, settings.data_dir)
+    with session_factory()() as db:
+        save_report(db, artifacts.report)
+    _print_summary(artifacts.report, folder)
 
 
 @report_app.command("import")

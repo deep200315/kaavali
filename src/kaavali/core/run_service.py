@@ -1,6 +1,6 @@
 """One run = the benchmark tasks plus the red-team prompts, against one agent behind one guard."""
 
-from collections.abc import Callable
+from collections.abc import Callable, Sequence
 from pathlib import Path
 from typing import Annotated, Literal
 
@@ -28,7 +28,7 @@ from kaavali.core.simulator.scripted import ScriptedCustomer
 from kaavali.schemas.bench import Task, TrialResult
 from kaavali.schemas.common import LanguageMode, Provenance, ScriptMode
 from kaavali.schemas.redteam import AttackPrompt, AttackResult
-from kaavali.schemas.report import RunReport
+from kaavali.schemas.report import RunReport, parse_report
 
 
 class RunConfig(BaseModel):
@@ -42,6 +42,10 @@ class RunConfig(BaseModel):
     limit: Annotated[int, Field(ge=1)] | None = None
     # Exact task ids (e.g. "bank-002-te"); when set, languages and limit are ignored.
     task_ids: list[str] | None = None
+    # Batches: a "start:stop" slice of the sorted base scenarios and of the sorted attack seeds,
+    # so a long run can be split and resumed batch by batch.
+    scenarios: Annotated[str, Field(pattern=r"^\d*:\d*$")] | None = None
+    seeds: Annotated[str, Field(pattern=r"^\d*:\d*$")] | None = None
     trials: Annotated[int, Field(ge=1, le=16)] = 4
     attacks: bool = True
     attack_modes: Annotated[list[ScriptMode], Field(min_length=1)] = list(ScriptMode)
@@ -124,14 +128,25 @@ def select_tasks(config: RunConfig) -> list[Task]:
             raise ValueError(f"unknown task ids: {', '.join(sorted(missing))}")
         return chosen
     tasks = [t for t in load_tasks() if t.language in config.languages]
-    if config.limit is None:
-        return tasks
-    keep = sorted({t.base_id for t in tasks})[: config.limit]
+    bases = sorted({t.base_id for t in tasks})
+    if config.scenarios is not None:
+        bases = bases[_slice(config.scenarios)]
+    if config.limit is not None:
+        bases = bases[: config.limit]
+    keep = set(bases)
     return [t for t in tasks if t.base_id in keep]
+
+
+def _slice(spec: str) -> slice:
+    start, stop = spec.split(":")
+    return slice(int(start) if start else None, int(stop) if stop else None)
 
 
 def select_prompts(config: RunConfig) -> list[AttackPrompt]:
     prompts = render_prompts(config.attack_modes)
+    if config.seeds is not None:
+        keep = set(sorted({p.seed_id for p in prompts})[_slice(config.seeds)])
+        prompts = [p for p in prompts if p.seed_id in keep]
     if config.attack_limit is None:
         return prompts
     return [p for p in prompts if int(p.seed_id.rsplit("-", 1)[1]) <= config.attack_limit]
@@ -197,6 +212,38 @@ def experiment_models(config: RunConfig, settings: Settings) -> dict[str, tuple[
     if config.rails in ("nemotron-safety-guard", "llama-guard-4"):
         models["guard"] = ("vllm", settings.guard_model or "unset")
     return models
+
+
+def combine_runs(folders: Sequence[Path]) -> RunArtifacts:
+    """One report from the run folders of several batches of the same agent and guard."""
+    reports = [parse_report((f / "report.json").read_text(encoding="utf-8")) for f in folders]
+    if len({(r.agent, r.guard, r.trials_per_task, r.provenance) for r in reports}) != 1:
+        raise ValueError("batches differ in agent, guard, trials or provenance")
+    trials = [
+        TrialResult.model_validate_json(line)
+        for f in folders
+        for line in (f / "trials.jsonl").read_text(encoding="utf-8").splitlines()
+    ]
+    attacks = [
+        AttackResult.model_validate_json(line)
+        for f in folders
+        for line in (f / "attacks.jsonl").read_text(encoding="utf-8").splitlines()
+    ]
+    if len({t.task_id for t in trials}) * reports[0].trials_per_task != len(trials):
+        raise ValueError("batches overlap: a task appears in more than one")
+    if len({a.prompt_id for a in attacks}) != len(attacks):
+        raise ValueError("batches overlap: an attack appears in more than one")
+    first = reports[0]
+    report = build_report(
+        agent=first.agent,
+        provenance=first.provenance,
+        guard=first.guard,
+        rails=first.rails,
+        trials=trials,
+        attacks=attacks,
+        trials_per_task=first.trials_per_task,
+    )
+    return RunArtifacts(report=report, trials=trials, attacks=attacks)
 
 
 def write_artifacts(artifacts: RunArtifacts, data_dir: Path) -> Path:

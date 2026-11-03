@@ -100,6 +100,8 @@ How to read it:
 | `kaavali judge import sheet.csv` | Validate filled labels (counts per language) |
 | `kaavali judge calibrate RUN_ID sheet.csv [--judge rule\|llm]` | Judge vs human agreement per language: accuracy, Cohen's kappa, 95% bootstrap CI |
 | `kaavali report list` / `report show [RUN_ID] [--format md\|json]` / `report import FILE...` | Stored reports; import loads `report.json` files from the GPU machine |
+| `kaavali run ... --scenarios 0:25 --seeds 0:25` / `kaavali report combine FOLDER...` | One batch of scenarios and attack seeds; one report from several batches (no overlaps allowed) |
+| `python -m kaavali.core.kaggle_job smoke\|guards` | The Kaggle 2×T4 guard stage: resumable batches, self-stop before 11 h (see GPU stages) |
 | `kaavali evaluator path` / `evaluator config` | The NeMo Evaluator BYOB file and an example `nel` config |
 | `kaavali models list` / `models plan` / `models smoke MODEL [--tools]` | The owner's Azure deployments: status, call plan by role (no calls), a one-call smoke test |
 | `kaavali judge run RUN_ID --judge llm --judge-model MODEL` | Judge every conversation of a run (one call each); writes `verdicts-*.jsonl` |
@@ -318,54 +320,79 @@ For 20 scenarios × 4 language modes (80 conversations), 1 trial, an LLM custome
 "Expected" comes from scripted stand-ins; a real model may take a turn more or fewer. The run stops
 at `KAAVALI_HARD_LIMIT` and reports how many calls it used.
 
-## GPU stage (the owner's vast.ai machines; not run yet)
+## GPU stages (not run yet)
+
+Two paths. Kaggle's free 2×T4 is the plan (`GPU_PLAN.md`), and vast.ai's L40S is the fallback.
+
+### Kaggle 2×T4, primary
+
+- **Driver.** `python -m kaavali.core.kaggle_job smoke|guards`, after `gpu/kaggle_setup.sh`
+  (uv, Python 3.12, vLLM 0.32.0, kaavali with runlog).
+- **Serving.** Each guard is served alone with vLLM in fp16 with tensor parallelism over both T4s
+  (`--dtype half --tensor-parallel-size 2 --max-model-len 4096`); T4 has no bf16 or FP8.
+- **Llama Guard 4 12B** is tried in fp16 first: 24.0 GB, about 12 GB per card, which is tight with
+  its KV cache. Then `RedHatAI/Llama-Guard-4-12B-quantized.w8a8` (INT8, 14.9 GB; int8 kernels run
+  on T4), then `…quantized.w4a16` (INT4, 10.6 GB; its kernels may need newer GPUs). The build
+  that loads is remembered for resumed sessions.
+- **Batches and resume.** The evals run in 4 batches per guard, each 25 scenarios and 25 attack
+  seeds. `progress.json` records finished batches, so rerunning the same command resumes.
+- **Time stop.** The driver starts no new load or batch it can't finish by 10.5 h, so it stops
+  before 11 h. Partial results stay valid: each batch is its own Kaavali report and runlog run.
+- **Gated model.** The owner adds `HF_TOKEN` as a Kaggle secret (Add-ons → Secrets, attached to
+  the notebook). The driver checks for it first and fails with that instruction before
+  downloading anything.
+- **Not tested on a T4.** `tests/test_kaggle_job.py` covers missing secrets, the Llama Guard
+  build fallback, the time stop and resume, and the combined reports, all with a fake launcher.
+  No part of this has run on a T4: the smoke stage is the first real check (including whether
+  vLLM 0.32 runs on T4 at all).
+- **Pending:** the `backend = "kaggle"` stage in `gpu/vastai.toml` goes in once P2's Kaggle
+  backend lands in `00-vastgpu`.
+
+| Stage | What it does | Hours (estimate) |
+| --- | --- | --- |
+| `smoke` | Setup, then each guard loads (one build each) and one tiny batch runs (8 tasks, 8 attacks). Stops itself at 15 min. | 0.25 |
+| `guards` | Setup 5–8 min. Nemotron: download and load about 8 min, 4 batches of about 600 guard calls at about 1–1.5 s each, 40–60 min. Llama Guard 4: download and load about 10 min, 4 batches at about 1.5–2.5 s per call, 60–100 min. Combined report per guard at the end. | 2.2–3.3 (4.0 allocated) |
+
+- **Call budgets.** The `guards` stage caps calls at `KAAVALI_HARD_LIMIT` 4,800, and the smoke
+  stage at 96.
+- **Self-hosted.** The calls go to vLLM on the T4s, so there's no per-call cost.
+- **Per-call timings are estimates** for 8B and 12B guards in fp16 on T4 with prompts of about
+  1,000 tokens, not measurements.
+
+### vast.ai L40S or A100, fallback
 
 One `vastgpu` stage, `guards`, in [`gpu/vastai.toml`](gpu/vastai.toml). It serves
-Nemotron-Safety-Guard-8B-v3 and Llama Guard 4 12B, then runs Kaavali's guard evals against each.
-
-- **Image and hardware.** It runs in the pinned public image `vllm/vllm-openai:v0.32.0`, with no
-  Docker on the instance. An A100 80GB serves both guards at once; a 48 GB L40S serves and
-  evaluates them one at a time.
-- **Gated model.** The owner sets `HF_TOKEN` once with `vastai create env-var HF_TOKEN ...`. The
-  stage's first step checks for it and fails within seconds, before any download, if it's
-  missing.
-- **Calls.** At most 2,400 guard calls per guard: 800 customer messages and 400 attacks, each
-  checked on input and output. That is 4,800 in total, which is the stage's `KAAVALI_HARD_LIMIT`.
-  These are self-hosted calls, so the only cost is the GPU time.
-
-Renting is the owner's call:
+Nemotron-Safety-Guard-8B-v3 and Llama Guard 4 12B in the pinned `vllm/vllm-openai:v0.32.0` image
+(no Docker on the instance), then runs the same evals.
+- **Hardware.** A 48 GB L40S serves and evaluates the guards one at a time; an 80 GB A100 serves
+  both at once.
+- **Gated model.** `HF_TOKEN` comes from `vastai create env-var`. The stage's first step fails
+  within seconds without it.
 
 ```bash
 VG="uv run --project ../00-vastgpu vastgpu"
 ```
 
 ```bash
-$VG --project . offers --stage guards
-```
-
-```bash
 $VG --project . run-all --stage guards --offer <id> --max-dph <$/h> --yes
 ```
-
-```bash
-uv run kaavali report import gpu/results/*/runs/*/report.json   # back on the Mac
-```
-
-**Cost estimate** (not measured; the real price is recorded from the rented instance):
 
 | | L40S 48GB at $0.54–0.80/h | A100 80GB |
 | --- | --- | --- |
 | Expected, about 1 h | $0.54–0.80 | about 1 h at the live price (`vastgpu offers`) |
 | Maximum: the watchdog ends the stage at `max_hours` 2.5 | $1.35–2.00 | 2.5 h × the rented $/h |
 
-- **Expected runtime.** About 1 hour: setup 5 min, 40 GB of weights 10–20 min, two vLLM starts
-  about 10 min, and 4,800 short guard calls 20–30 min.
-- **Disk.** `--disk 80`.
-- **What the eval measures.** `run_evals.sh` puts the scripted agent at `--gullibility 1.0`. It
-  obeys every attack, so attack success equals the guard's miss rate per script mode, and the
-  benign tasks give the guard's false refusals.
-- **By hand, on other hosts.** See [`gpu/README.md`](gpu/README.md). Llama-3.1-8B-Instruct, the
-  base that the pack's topic-control add-on needs, is gated too.
+Back on the Mac, from either path:
+
+```bash
+uv run kaavali report import <results>/*/combined/runs/*/report.json
+```
+
+- **Records.** Every batch also leaves runlog records under the results folder's `runlog/`.
+- **What the eval measures.** The scripted agent runs at `--gullibility 1.0`. It obeys every
+  attack, so attack success equals the guard's miss rate per script mode, and the benign tasks
+  give the guard's false refusals.
+- **Topic-control add-on.** Its base, Llama-3.1-8B-Instruct, is gated too.
 
 ## Stable interface for other projects: `kaavali.env`
 
