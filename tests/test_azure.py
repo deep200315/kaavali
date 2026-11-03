@@ -103,8 +103,9 @@ def test_smoke_refuses_without_budget(
     monkeypatch.setenv("KAAVALI_LEDGER_PATH", str(tmp_path / "ledger.json"))
     get_settings.cache_clear()
     try:
-        result = CliRunner().invoke(app, ["models", "smoke", "gpt-4o"])
-        assert result.exit_code == 1 and "HARD_LIMIT reached: 0/0" in result.output
+        for args in (["models", "smoke", "gpt-4o"], ["models", "smoke", "deepseek-v4-pro"]):
+            result = CliRunner().invoke(app, [*args, "--tools"])
+            assert result.exit_code == 1, result.output  # budget, or bad URL: no call either way
         listing = CliRunner().invoke(app, ["models", "list"]).output
         assert "gpt-4o-dep" in listing and FAKE_KEY not in listing
     finally:

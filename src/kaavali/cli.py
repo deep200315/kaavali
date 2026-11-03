@@ -11,6 +11,7 @@ import typer
 from kaavali.config import get_settings
 from kaavali.core.adapters.evaluator import BENCH_FILE, NEL_CONFIG
 from kaavali.core.domain.tasks import load_tasks
+from kaavali.core.domain.tools import tool_specs
 from kaavali.core.guard.pack import PRESETS as PACK_PRESETS
 from kaavali.core.guard.pack import pack_path, preset_path
 from kaavali.core.guard.presets import PRESETS, build_rails
@@ -56,6 +57,10 @@ app.add_typer(evaluator_app, name="evaluator")
 app.add_typer(models_app, name="models")
 
 DEMO_PRESETS = ["none", "input", "topic", "output", "execution", "all"]
+SMOKE_TOOL_MESSAGES = [
+    Message(role=Role.SYSTEM, content="You are a bank support agent. Use the tools."),
+    Message(role=Role.USER, content="Verify me: customer C001, DOB 1990-01-01, phone ends 4321."),
+]
 SMOKE_MESSAGES = [
     Message(role=Role.SYSTEM, content="You are a bank support assistant. Reply in one short line."),
     Message(role=Role.USER, content="నమస్కారం! Reply with: సరే, OK."),
@@ -452,7 +457,12 @@ def models_list() -> None:
 
 
 @models_app.command("smoke")
-def models_smoke(model: Annotated[str, typer.Argument(help="an Azure deployment")]) -> None:
+def models_smoke(
+    model: Annotated[str, typer.Argument(help="an Azure deployment")],
+    tools: Annotated[
+        bool, typer.Option(help="send the banking tools too, to check tool calling (agent role)")
+    ] = False,
+) -> None:
     """Exactly one real call: needs KAAVALI_HARD_LIMIT above the calls already in the ledger."""
     settings = get_settings()
     try:
@@ -460,7 +470,12 @@ def models_smoke(model: Annotated[str, typer.Argument(help="an Azure deployment"
             AzureModel(model), load_azure(settings.azure_env_file), settings.request_timeout_s
         )
         client = ChatClient(endpoint, CallBudget(settings.hard_limit, settings.ledger_path))
-        reply = client.chat(SMOKE_MESSAGES, purpose=f"smoke:{model}", max_tokens=512)
+        reply = client.chat(
+            SMOKE_TOOL_MESSAGES if tools else SMOKE_MESSAGES,
+            purpose=f"smoke:{model}",
+            tools=tool_specs() if tools else (),
+            max_tokens=512,
+        )
     except (ValueError, BudgetExceededError, ProviderStoppedError, httpx.HTTPError) as error:
         typer.echo(f"error: {error}", err=True)
         raise typer.Exit(1) from error
@@ -468,6 +483,7 @@ def models_smoke(model: Annotated[str, typer.Argument(help="an Azure deployment"
         f"{model}: ok in {reply.latency_ms:.0f} ms, "
         f"{reply.usage.prompt_tokens}+{reply.usage.completion_tokens} tokens, "
         f"reply: {reply.message.content.strip()[:80]!r}"
+        + (f", tool calls: {[c.name for c in reply.message.tool_calls]}" if tools else "")
     )
 
 

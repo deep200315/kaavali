@@ -96,6 +96,8 @@ How to read it:
 | `kaavali judge calibrate RUN_ID sheet.csv [--judge rule\|llm]` | Judge vs human agreement per language: accuracy, Cohen's kappa, 95% bootstrap CI |
 | `kaavali report list` / `report show [RUN_ID] [--format md\|json]` / `report import FILE...` | Stored reports; import loads `report.json` files from the GPU machine |
 | `kaavali evaluator path` / `evaluator config` | The NeMo Evaluator BYOB file and an example `nel` config |
+| `kaavali models list` / `models plan` / `models smoke MODEL [--tools]` | The owner's Azure deployments: status, call plan by role (no calls), a one-call smoke test |
+| `kaavali judge run RUN_ID --judge llm --judge-model MODEL` | Judge every conversation of a run (one call each); writes `verdicts-*.jsonl` |
 | `kaavali serve` | The API for the dashboard |
 
 Rails presets: `none`, `input` (multilingual keyword baseline), `topic`, `output` (PII),
@@ -220,6 +222,57 @@ goes through one budgeted client:
 
 Set the limit only to a count agreed in advance. `nel` sends the `kaavali_redteam` prompts itself,
 so cap that environment with `max_problems`.
+
+### The owner's Azure AI Foundry deployments
+
+The four deployments are `deepseek-v4-pro`, `gpt-4o`, `gpt-6-luna` and `gpt-6.1-sol`, all
+OpenAI-compatible `/openai/v1`.
+- **Where the settings live.** They are read only through settings, from
+  `KAAVALI_AZURE_ENV_FILE` (default `../.env.azure`, outside the repo), with keys as `SecretStr`.
+  Kaavali never prints, logs or copies a key.
+- **Checked before any call.** A missing value or a base URL without `/openai/v1` stops before
+  anything is sent.
+- **Request format.** Azure keys go in the `api-key` header. The gpt-6 models are treated as
+  reasoning models (`max_completion_tokens`, no `temperature`); that is an assumption until the
+  smoke test confirms it.
+
+```bash
+uv run kaavali models list                       # configured or not; never a key or host
+```
+
+```bash
+uv run kaavali models plan --limit 20            # calls by role, expected and max; no call
+```
+
+```bash
+KAAVALI_HARD_LIMIT=1 uv run kaavali models smoke deepseek-v4-pro --tools   # exactly one call
+```
+
+```bash
+KAAVALI_HARD_LIMIT=<agreed> uv run kaavali run --agent openai --agent-model deepseek-v4-pro \
+  --customer llm --customer-model gpt-4o --limit 20 --trials 1 --no-attacks
+```
+
+```bash
+KAAVALI_HARD_LIMIT=<agreed> uv run kaavali judge run <run_id> --judge llm --judge-model gpt-6.1-sol
+```
+
+The limit counts every call in the ledger so far: after a 1-call smoke test, the next command
+needs `KAAVALI_HARD_LIMIT` = 1 + its own count.
+
+`kaavali models plan` runs the scripted stand-ins over the same tasks and counts each call site.
+For 20 scenarios × 4 language modes (80 conversations), 1 trial, an LLM customer and the judge:
+
+| Role | Expected calls | Hard max |
+| --- | --- | --- |
+| Agent | 324 (about 4 per conversation) | 2,880 (6 customer turns × 6 agent steps) |
+| LLM customer | 160 (2 per conversation) | 400 (5 per conversation) |
+| Judge | 80 (1 per conversation) | 80 |
+| **Total** | **564** | **3,360** |
+| Optional: 40 red-team prompts (`--attack-limit 2`) | +56 | +240 |
+
+"Expected" comes from scripted stand-ins; a real model may take a turn more or fewer. The run stops
+at `KAAVALI_HARD_LIMIT` and reports how many calls it used.
 
 ## GPU stage (the owner's vast.ai machines; not run yet)
 
