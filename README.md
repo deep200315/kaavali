@@ -375,6 +375,11 @@ Two paths. Kaggle's free 2×T4 is the plan (`GPU_PLAN.md`), and vast.ai's L40S i
   | `t4-guards` | `deepthanushk/vastgpu-p4-t4-guards` |
   | `t4-guards-resume` | `deepthanushk/vastgpu-p4-t4-guards-resume` |
 
+  Kaggle's push API has no field for secrets (kaggle 2.2.5), and a notebook exists only after
+  its first push. So the first `run-all` of each stage creates its notebook and stops at the
+  preflight within seconds, before any install or download. The owner then attaches `HF_TOKEN`
+  to that notebook (Add-ons → Secrets), and the same `run-all` runs again.
+
 - **Push from clean clones.** A push ships committed code (`git archive HEAD`) of this repo and
   `../00-runlog`, and runs the vastgpu in `../00-vastgpu`. Other sessions edit those shared
   checkouts, so push from a clean sibling layout instead. `gpu/clean_clones.sh` clones this repo
