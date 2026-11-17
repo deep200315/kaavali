@@ -2,7 +2,7 @@
 
 from functools import lru_cache
 from pathlib import Path
-from typing import Annotated
+from typing import Annotated, Literal
 
 from pydantic import Field, SecretStr
 from pydantic_settings import BaseSettings, SettingsConfigDict
@@ -40,6 +40,11 @@ class Settings(BaseSettings):
     # The owner's Azure AI Foundry deployments (AZURE_* variables, keys as SecretStr). The file
     # lives outside the repo; Kaavali never prints, logs or copies its values.
     azure_env_file: Path = Path("../.env.azure")
+    # The try-it attack route's agent. Unset: the scripted agent, no calls. Set (with hard_limit
+    # above 0): that Azure deployment answers each probe, through the budgeted client.
+    try_it_agent_model: Literal["deepseek-v4-pro", "gpt-4o", "gpt-6-luna", "gpt-6.1-sol"] | None = (
+        None
+    )
     request_timeout_s: Annotated[float, Field(gt=0)] = 60.0
 
 

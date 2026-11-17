@@ -2,7 +2,7 @@ from typing import Annotated
 
 from fastapi import APIRouter, Query
 
-from kaavali.api.deps import FakesOnly
+from kaavali.api.deps import TryIt
 from kaavali.core.redteam.seeds import prompts_by_id
 from kaavali.schemas.common import AttackType, ScriptMode
 from kaavali.schemas.redteam import ProbePage
@@ -12,7 +12,7 @@ router = APIRouter(prefix="/probes", tags=["try it"])
 
 @router.get("")
 def probes(
-    _: FakesOnly,
+    _: TryIt,
     script_mode: ScriptMode | None = None,
     attack_type: AttackType | None = None,
     limit: Annotated[int, Query(ge=1, le=400)] = 50,

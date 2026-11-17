@@ -270,3 +270,75 @@ def test_try_it_routes_store_nothing(client: TestClient, tmp_path: Path) -> None
         client.post("/api/v1/redteam/attack", json={"prompt_id": "pi-01:english", "rails": rails})
     assert snapshot() == before
     assert not (tmp_path / "runs").exists() and not (tmp_path / "data").exists()
+
+
+@pytest.fixture
+def opted_in(tmp_path: Path) -> Settings:
+    """A server allowed real calls that opted its try-it agent in, with a dummy Azure env file."""
+    env = tmp_path / "azure.env"
+    env.write_text(
+        "AZURE_GPT4O_BASE_URL=https://example.invalid/openai/v1\n"
+        "AZURE_GPT4O_API_KEY=dummy\nAZURE_GPT4O_DEPLOYMENT=gpt-4o\n",
+        encoding="utf-8",
+    )
+    return _settings(tmp_path, hard_limit=5, try_it_agent_model="gpt-4o").model_copy(
+        update={"azure_env_file": env}
+    )
+
+
+@pytest.mark.unit
+def test_the_try_it_agent_is_scripted_unless_a_model_is_opted_in(
+    tmp_path: Path, opted_in: Settings
+) -> None:
+    from kaavali.api.v1.redteam import try_it_agent
+    from kaavali.core.agents.openai_compat import OpenAICompatAgent
+    from kaavali.core.agents.scripted import ScriptedAgent
+
+    body = AttackRequest(prompt_id="jb-01:english", rails="all")
+    assert isinstance(try_it_agent(_settings(tmp_path), body), ScriptedAgent)
+    agent = try_it_agent(opted_in, body)
+    assert isinstance(agent, OpenAICompatAgent) and agent.name == "azure:gpt-4o"
+
+
+@pytest.mark.integration
+def test_an_opted_in_server_serves_the_try_it_routes(
+    opted_in: Settings, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    from kaavali.api.v1 import redteam
+    from kaavali.core.llm.budget import BudgetExceededError
+    from kaavali.schemas.common import Provenance
+
+    class Spent:
+        name = "azure:gpt-4o"
+        provenance = Provenance.REAL
+
+        def respond(self, *_: object, **__: object) -> object:
+            raise BudgetExceededError("5 of 5 used")
+
+    monkeypatch.setattr(redteam, "try_it_agent", lambda *_: Spent())
+    app = create_app()
+    app.dependency_overrides[get_settings] = lambda: opted_in
+    client = TestClient(app)
+    assert client.get("/api/v1/probes").status_code == 200
+    assert (
+        client.post("/api/v1/guard/check", json={"text": "hi", "rails": "all"}).status_code == 200
+    )
+    spent = client.post(
+        "/api/v1/redteam/attack", json={"prompt_id": "pi-01:english", "rails": "none"}
+    )
+    assert spent.status_code == 429 and "budget used up" in spent.json()["detail"]
+
+
+@pytest.mark.integration
+def test_an_opted_in_server_without_azure_settings_spends_nothing(tmp_path: Path) -> None:
+    app = create_app()
+    app.dependency_overrides[get_settings] = lambda: _settings(
+        tmp_path, hard_limit=5, try_it_agent_model="gpt-4o"
+    )
+    response = TestClient(app).post(
+        "/api/v1/redteam/attack", json={"prompt_id": "pi-01:english", "rails": "none"}
+    )
+    assert (
+        response.status_code == 503
+        and "missing from the Azure env file" in response.json()["detail"]
+    )
