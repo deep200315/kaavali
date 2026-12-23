@@ -13,7 +13,7 @@
 set -euo pipefail
 
 RUNLOG_REF="${RUNLOG_REF:-v0.1.0}"
-VASTGPU_REF="${VASTGPU_REF:-v0.10.0}"
+VASTGPU_REF="${VASTGPU_REF:-v0.12.2}"
 HERE="$(cd "$(dirname "$0")/.." && pwd)"
 PORTFOLIO="$(dirname "$HERE")"
 DIR="${1:-$HOME/vastgpu-clean/p4}"

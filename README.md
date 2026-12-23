@@ -383,7 +383,7 @@ Two paths. Kaggle's free 2×T4 is the plan (`GPU_PLAN.md`), and vast.ai's L40S i
 - **Push from clean clones.** A push ships committed code (`git archive HEAD`) of this repo and
   `../00-runlog`, and runs the vastgpu in `../00-vastgpu`. Other sessions edit those shared
   checkouts, so push from a clean sibling layout instead. `gpu/clean_clones.sh` clones this repo
-  at HEAD, runlog at v0.1.0 and vastgpu at v0.10.0 (the locked versions) into
+  at HEAD, runlog at v0.1.0 and vastgpu at v0.12.2 (the locked versions) into
   `~/vastgpu-clean/p4`, runs `uv sync --locked` and `vastgpu check` there. `run-all` pulls into
   that clone's `gpu/results/kaggle-*`; copy it into this checkout to commit it. vastgpu keeps its
   ledger and run state in `~/.vastgpu`, so a separate `pull --project <this checkout>` also works
@@ -394,7 +394,7 @@ bash gpu/clean_clones.sh    # rerun after every new commit, before every push
 ```
 
 ```bash
-cd ~/vastgpu-clean/p4/04-kaavali && export VASTGPU_KAGGLE_USER=deepthanushk VG="uv run vastgpu"   # vastgpu 0.10.0
+cd ~/vastgpu-clean/p4/04-kaavali && export VASTGPU_KAGGLE_USER=deepthanushk VG="uv run vastgpu"   # vastgpu 0.12.2
 ```
 
 ```bash

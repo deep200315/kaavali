@@ -3,8 +3,11 @@
 #
 # runlog and vastgpu are path dependencies on ../00-runlog and ../00-vastgpu, so the three
 # repositories are checked out side by side, as on the owner's Mac, at the versions uv.lock
-# records. This assumes they are published as <owner>/00-runlog and <owner>/00-vastgpu;
+# records. This assumes they are published as <owner>/runlog and <owner>/vastgpu;
 # change RUNLOG_REPO or VASTGPU_REPO if they live elsewhere.
+# While runlog and vastgpu are private, checking them out needs the secret
+# PORTFOLIO_READ_TOKEN (read-only access to their contents). Without it the default token is
+# used, which is enough once they are public.
 name: check
 
 on:
@@ -13,8 +16,8 @@ on:
     branches: [main]
 
 env:
-  RUNLOG_REPO: ${{ github.repository_owner }}/00-runlog
-  VASTGPU_REPO: ${{ github.repository_owner }}/00-vastgpu
+  RUNLOG_REPO: ${{ github.repository_owner }}/runlog
+  VASTGPU_REPO: ${{ github.repository_owner }}/vastgpu
 
 defaults:
   run:
@@ -30,12 +33,16 @@ jobs:
       - uses: actions/checkout@v7
         with:
           repository: ${{ env.RUNLOG_REPO }}
+          token: ${{ secrets.PORTFOLIO_READ_TOKEN || github.token }}
+          persist-credentials: false
           ref: v0.1.0
           path: 00-runlog
       - uses: actions/checkout@v7
         with:
           repository: ${{ env.VASTGPU_REPO }}
-          ref: v0.10.0
+          token: ${{ secrets.PORTFOLIO_READ_TOKEN || github.token }}
+          persist-credentials: false
+          ref: v0.12.2
           path: 00-vastgpu
       # setup-uv publishes no moving major tag after v7, so pin the release.
       - uses: astral-sh/setup-uv@v10.3.3
